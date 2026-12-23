@@ -110,10 +110,10 @@ Il modello lo scrive in un blocco dopo la risposta, una riga per pagina con il m
 
 | Il modello | Sextant |
 |---|---|
-| Cita una pagina inesistente, o che non gli è stata data | La scarta e lo segnala: «1 citazione scartata». Nel testo resta, ma non è un link |
+| Cita una pagina inesistente, o che non gli è stata data | La scarta e lo segnala: «1 discarded citation». Nel testo resta, ma non è un link |
 | Non scrive il blocco, o la risposta è troncata, ma cita pagine nel testo | Usa quelle citazioni, senza motivo. Se la risposta è troncata, lo dice |
-| Scrive un blocco vuoto | «La KB non lo dice»: nessun grafo, e mostra le pagine lette |
-| Non scrive il blocco e non cita nulla | Mostra la risposta con l'avviso «senza fonti», nessun grafo |
+| Scrive un blocco vuoto | «The KB does not say»: nessun grafo, e mostra le pagine lette |
+| Non scrive il blocco e non cita nulla | Mostra la risposta con l'avviso «Answer without sources», nessun grafo |
 
 Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o un elenco vuoto.
 
@@ -129,19 +129,21 @@ Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o
 
 ### Attesa
 
+L'interfaccia è in inglese, come quella di Inset. Il modello risponde nella lingua della domanda.
+
 - Messaggi a rotazione, sempre veri e legati al passo:
-  - **Cerca:** «Cerco nella KB…», «Scelgo le pagine da leggere…»
-  - **Rispondi:** «Leggo *titolo*…», «Rispondo con gemma4:12b, locale…», «Gli altri plugin aspettano che finisca…»
-  - **Grafo:** «Disegno il grafo attorno a 2 pagine…»
+  - **Cerca:** «Searching the KB…», «Choosing the pages to read…»
+  - **Rispondi:** «Reading *titolo*…», «Answering with gemma4:12b, local…», «Other plugins are waiting for this to finish…»
+  - **Grafo:** «Drawing the graph around 2 pages…»
 - Passo, secondi trascorsi e destinazione restano fissi accanto ai messaggi.
 - Le pagine trovate compaiono appena finisce «cerca».
 - La risposta compare tutta insieme, senza un finto effetto di scrittura.
 - Il grafo già disegnato resta usabile. Le azioni che chiamano il server aspettano la fine del passo.
-- **«Smetti di aspettare»** libera la pagina e dice che il modello continua. Per fermarlo davvero bisogna uscire dalla pagina, e la conversazione si perde. Vedi [Modifiche al core](#modifiche-al-core).
+- **«Stop waiting»** libera la pagina e dice che il modello continua. Per fermarlo davvero bisogna uscire dalla pagina, e la conversazione si perde. Vedi [Modifiche al core](#modifiche-al-core).
 
 ### Errori
 
-- Una frase semplice con il passo fallito, il messaggio originale apribile e «Riprova» solo per quel passo. Se nel frattempo l'utente ha scelto un altro modello, il pulsante lo nomina con la destinazione. La domanda e i risultati già ottenuti restano.
+- Una frase semplice con il passo fallito, il messaggio originale apribile e «Retry» solo per quel passo. Se nel frattempo l'utente ha scelto un altro modello, il pulsante lo nomina con la destinazione. La domanda e i risultati già ottenuti restano.
 - Nessun tentativo automatico, e mai un passaggio da locale a cloud da solo.
 - Ollama spento non blocca il cloud. In astrolabe l'elenco dei modelli fallisce tutto insieme, quindi la pagina lo chiede per ogni backend, con una chiamata separata.
 
@@ -182,7 +184,7 @@ Da proporre su [BeppeTemp/cartographer](https://github.com/BeppeTemp/cartographe
 
 | Modifica | Cosa c'è già in 0.33.0 | Cosa manca | Effetto in Sextant |
 |---|---|---|---|
-| Annullare una chiamata dalla pagina | Dalla lettura del codice, se il browser chiude la richiesta l'interruzione arriva fino alla connessione con il modello. Non provato | Un messaggio di annullamento sulla porta della pagina, in `pluginRelay.ts` | «Smetti di aspettare» diventa «Interrompi» |
+| Annullare una chiamata dalla pagina | Dalla lettura del codice, se il browser chiude la richiesta l'interruzione arriva fino alla connessione con il modello. Non provato | Un messaggio di annullamento sulla porta della pagina, in `pluginRelay.ts` | «Stop waiting» diventa «Stop» |
 | Streaming | Niente | `http.request` a pezzi, risultato a pezzi dal server, più messaggi verso la pagina | Il testo scorre mentre arriva, e il blocco del focus si trattiene |
 
 ## Repository e installazione
@@ -238,7 +240,7 @@ Le chiavi stanno nell'ambiente di Meridian: `ASTROLABE_ANTHROPIC_API_KEY` contie
 3. Dichiara di non sapere quando la KB non contiene la risposta.
 4. Mentre Sextant aspetta il modello, il grafo già disegnato resta usabile e la pagina avvisa che gli altri plugin sono in attesa.
 5. Risponde con un modello locale, con Claude e con Gemini, e si passa dall'uno all'altro senza riavviare.
-6. Se Inset fallisce la risposta resta, e «Riprova» ripete solo il grafo.
+6. Se Inset fallisce la risposta resta, e «Retry» ripete solo il grafo.
 7. Con Ollama spento si può scegliere un modello cloud, e non succede mai da solo.
 8. Ogni riga della tabella in [Focus](#focus) si comporta come descritto, con un modello finto.
 
