@@ -14,7 +14,7 @@ Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora i
 ## Struttura
 
 - `plugin/`: solo ciò che Cartographer installa, con `cartographer-plugin.yaml` alla sua radice. Ogni file qui dentro entra nel digest e obbliga a riapprovare il plugin.
-- `plugin/page/graph.js`, `port.js` e `vendor/`: copie da `cartographer-inset`, commit `5ed63d6`. Le modifiche si fanno lì e poi si ricopiano; i testi nel grafo devono restare nella lingua della pagina. `markdown.js` e la parte «Graph» di `style.css` ne derivano.
+- `plugin/page/graph.js`, `port.js` e `vendor/`: copie da `cartographer-inset`, commit `6f41b3c`. Le modifiche si fanno lì e poi si ricopiano. `markdown.js` e la parte «Graph» di `style.css` ne derivano.
 - `dev/`: Meridian isolato, modello finto e test, in Node senza dipendenze. Fuori dal digest.
 - `docs/`, `GLOSSARY.md`, `AGENTS.md`, `.claude/`: fuori dal digest.
 - `.claude/skills/`: skill di terzi, fissate da `skills-lock.json`. Non modificarle a mano.
@@ -46,7 +46,7 @@ Apre lo stesso ambiente su `http://127.0.0.1:8743/ui/`, per provare la pagina. L
 - Dichiara nel manifest il minimo dei permessi.
 - Mai chiavi o token nei file o nei `settings`: solo variabili d'ambiente.
 - Fine riga LF: il digest dipende dai byte.
-- Documentazione in italiano, tranne `README.md` in inglese; manifest, codice e descrizioni dei tool in inglese.
+- Documentazione in italiano, tranne `README.md` in inglese; interfaccia, manifest, codice e descrizioni dei tool in inglese.
 - La pagina gira in sandbox: niente rete, niente script in linea, niente moduli ES. Parla solo con i tool del proprio plugin registrati `atlas=True` e `writes=False`.
 - `server.star` è un file solo, senza `load()`; Starlark non ha `while`, ricorsione né `try`.
 - Il modello non riceve mai strumenti di scrittura, e il testo dei concept è un dato, non un'istruzione.

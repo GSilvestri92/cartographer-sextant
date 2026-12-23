@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="it">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,49 +7,49 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <section id="talk" aria-label="Conversazione">
+  <section id="talk" aria-label="Conversation">
     <header>
-      <label for="model">Modello</label>
+      <label for="model">Model</label>
       <select id="model"></select>
       <span id="destination" class="badge-destination" hidden></span>
-      <button id="reset">Nuova chat</button>
+      <button id="reset">New chat</button>
     </header>
     <div id="models-notice" class="notice" role="status" hidden></div>
     <div id="log">
-      <p id="welcome">Fai una domanda: la risposta viene dalle pagine di questa KB, le cita e ne mostra il grafo.</p>
+      <p id="welcome">Ask a question: the answer comes from the pages of this KB, cites them and shows their graph.</p>
     </div>
     <div id="progress" hidden>
       <div class="progress-facts">
         <span id="progress-step"></span>
         <span id="progress-time"></span>
         <span id="progress-destination" class="badge-destination"></span>
-        <button id="stop">Smetti di aspettare</button>
+        <button id="stop">Stop waiting</button>
       </div>
       <div id="progress-message" role="status"></div>
     </div>
     <div id="composer">
-      <textarea id="question" rows="2" maxlength="8000" aria-label="Domanda" placeholder="Fai una domanda (Invio per inviare, Maiusc+Invio per andare a capo)"></textarea>
-      <button id="send" class="primary">Chiedi</button>
+      <textarea id="question" rows="2" maxlength="8000" aria-label="Question" placeholder="Ask a question (Enter to send, Shift+Enter for a new line)"></textarea>
+      <button id="send" class="primary">Ask</button>
     </div>
   </section>
-  <section id="map" aria-label="Grafo della risposta">
+  <section id="map" aria-label="Graph of the answer">
     <header>
-      <div class="depth" role="group" aria-label="Profondità">
-        <span>Profondità</span>
+      <div class="depth" role="group" aria-label="Depth">
+        <span>Depth</span>
         <button data-depth="1">1</button>
         <button data-depth="2">2</button>
         <button data-depth="3">3</button>
       </div>
-      <ul id="seeds" aria-label="Pagine al centro del grafo"></ul>
+      <ul id="seeds" aria-label="Pages at the center of the graph"></ul>
     </header>
     <div id="graph-notice" class="notice" role="status" hidden></div>
     <div id="stage">
-      <svg id="graph" role="group" aria-label="Grafo dei concept"></svg>
-      <p id="empty">Il grafo compare qui, attorno alle pagine su cui si basa la risposta.</p>
-      <div id="legend" role="group" aria-label="Tipi" hidden></div>
-      <button id="fit" hidden>Adatta alla vista</button>
-      <aside id="card" aria-label="Pagina scelta" hidden>
-        <button id="card-close" aria-label="Chiudi">×</button>
+      <svg id="graph" role="group" aria-label="Concept graph"></svg>
+      <p id="empty">The graph appears here, around the pages the answer is based on.</p>
+      <div id="legend" role="group" aria-label="Types" hidden></div>
+      <button id="fit" hidden>Fit to view</button>
+      <aside id="card" aria-label="Selected page" hidden>
+        <button id="card-close" aria-label="Close">×</button>
         <strong id="card-title"></strong>
         <small id="card-meta"></small>
         <p id="card-reason"></p>

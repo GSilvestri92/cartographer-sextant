@@ -150,9 +150,9 @@ const createGraph = (svg, { onOpen, onToggle }) => {
       transform: `translate(${x},${y})`,
       tabindex: 0,
       role: "button",
-      "aria-label": `${n.title}, ${n.type || "senza tipo"}${n.seed ? ", seed" : ""}${n.hub ? ", hub" : ""}`,
+      "aria-label": `${n.title}, ${n.type || "no type"}${n.seed ? ", seed" : ""}${n.hub ? ", hub" : ""}`,
     }, world);
-    el("title", {}, g, `${n.title}\n${n.id}\n${n.type || "senza tipo"} · distanza ${n.distance} · grado ${n.degree}`);
+    el("title", {}, g, `${n.title}\n${n.id}\n${n.type || "no type"} · distance ${n.distance} · degree ${n.degree}`);
     el("circle", { class: "hit", r: 20 }, g);
     if (n.seed) el("circle", { class: "ring", r: 16 }, g);
     el("path", { class: "mark", d: shape }, g);
@@ -170,9 +170,9 @@ const createGraph = (svg, { onOpen, onToggle }) => {
     g.addEventListener("focus", () => paint(n.id));
     g.addEventListener("blur", () => paint());
     if (n.hub && !n.seed) {
-      const verb = n.expanded ? "Richiudi" : "Espandi";
+      const verb = n.expanded ? "Collapse" : "Expand";
       const badge = el("g", { class: "badge", transform: "translate(13,-13)", tabindex: 0, role: "button", "aria-label": `${verb} ${n.title}` }, g);
-      el("title", {}, badge, `${verb}: ${n.degree} pagine collegate`);
+      el("title", {}, badge, `${verb}: ${n.degree} linked pages`);
       el("circle", { r: 8.5 }, badge);
       el("path", { d: n.expanded ? "M-4,0H4" : "M-4,0H4M0,-4V4" }, badge);
       const toggle = (event) => {

@@ -4,8 +4,8 @@
   const $ = (id) => document.getElementById(id);
   const BACKENDS = ["ollama", "responses", "anthropic", "completions"];
   const PROVIDERS = { ollama: "Ollama", responses: "OpenAI Responses", anthropic: "Claude", completions: "chat completions" };
-  const STEPS = { search: "1 di 3 · Cerca", answer: "2 di 3 · Rispondi", graph: "3 di 3 · Grafo" };
-  const FAILED = { search: "La ricerca nella KB non è riuscita.", answer: "Il modello non ha risposto.", graph: "Il grafo non è stato disegnato." };
+  const STEPS = { search: "1 of 3 · Search", answer: "2 of 3 · Answer", graph: "3 of 3 · Graph" };
+  const FAILED = { search: "The KB search failed.", answer: "The model did not answer.", graph: "The graph could not be drawn." };
   const HISTORY = 6; // question-answer pairs sent with a new question
   const MAX_BYTES = 60 * 1024; // the Atlas refuses a message over 64 KiB
 
@@ -29,7 +29,7 @@
     b.addEventListener("click", act);
     return b;
   };
-  const where = (destination) => (destination === "local" ? "locale" : "cloud");
+  const where = (destination) => (destination === "local" ? "local" : "cloud");
   const showDestination = (node, destination) => {
     node.hidden = !destination;
     node.className = `badge-destination ${destination || ""}`;
@@ -43,11 +43,11 @@
     box.className = className;
     box.hidden = false;
     box.replaceChildren();
-    make("span", box, "", /\bbusy\b/i.test(detail || "") ? `${text} Il server è occupato da un altro plugin.` : text);
+    make("span", box, "", /\bbusy\b/i.test(detail || "") ? `${text} The server is busy with another plugin.` : text);
     const actions = make("span", box);
     if (detail) {
       const details = make("details", box);
-      make("summary", details, "", "Messaggio originale");
+      make("summary", details, "", "Original message");
       make("pre", details, "", detail);
     }
     return actions;
@@ -78,12 +78,12 @@
       chosen = (local.find((m) => m.default) || local[0])?.name || "";
     }
     select.replaceChildren();
-    if (!chosen) make("option", select, "", "Scegli un modello").value = "";
+    if (!chosen) make("option", select, "", "Choose a model").value = "";
     for (const destination of ["local", "cloud"]) {
       const some = all.filter((m) => m.destination === destination);
       if (!some.length) continue;
       const group = make("optgroup", select);
-      group.label = destination === "local" ? "Locale" : "Cloud";
+      group.label = destination === "local" ? "Local" : "Cloud";
       for (const m of some) make("option", group, "", m.name).value = m.name;
     }
     select.value = chosen;
@@ -95,15 +95,15 @@
     box.hidden = true;
     if (!downBackends.size) return;
     const names = [...downBackends.keys()];
-    const text = `Modelli non disponibili: ${names.map((b) => PROVIDERS[b]).join(", ")}.`;
+    const text = `Models not available: ${names.map((b) => PROVIDERS[b]).join(", ")}.`;
     const detail = names.map((b) => `${PROVIDERS[b]}: ${downBackends.get(b)}`).join("\n");
-    button("Riprova", () => names.forEach(loadModels), fillNotice(box, text, detail));
+    button("Retry", () => names.forEach(loadModels), fillNotice(box, text, detail));
   }
 
   function modelChanged() {
     showDestination($("destination"), current()?.destination);
     showBusy();
-    for (const turn of turns) if (turn.error) drawTurn(turn); // «Riprova» names the model
+    for (const turn of turns) if (turn.error) drawTurn(turn); // "Retry" names the model
   }
 
   // --- the three steps ---------------------------------------------------------
@@ -163,7 +163,7 @@
 
     if (!turn.found) {
       const args = { messages: messagesFor(turn), model: turn.model.name };
-      const found = await run(turn, "search", args, ["Cerco nella KB…", "Scelgo le pagine da leggere…"], failed);
+      const found = await run(turn, "search", args, ["Searching the KB…", "Choosing the pages to read…"], failed);
       if (!found) return;
       turn.found = { ...found, model: turn.model };
       spend(turn, found.usage);
@@ -175,9 +175,9 @@
       const pages = turn.found.pages;
       const args = { messages: messagesFor(turn), model: turn.model.name, pages: pages.map((p) => p.id) };
       const answer = await run(turn, "answer", args, [
-        ...pages.map((p) => `Leggo ${p.title}…`),
-        `Rispondo con ${turn.model.name}, ${where(turn.model.destination)}…`,
-        "Gli altri plugin aspettano che finisca…",
+        ...pages.map((p) => `Reading ${p.title}…`),
+        `Answering with ${turn.model.name}, ${where(turn.model.destination)}…`,
+        "Other plugins are waiting for this to finish…",
       ], failed);
       if (!answer) return;
       turn.answer = answer;
@@ -234,7 +234,7 @@
     if (!running) return;
     const { step, since, messages, destination, turn } = running;
     const seconds = Math.floor((Date.now() - since) / 1000);
-    $("progress-step").textContent = step === "graph" && turn.graph.result ? "Grafo" : STEPS[step];
+    $("progress-step").textContent = step === "graph" && turn.graph.result ? "Graph" : STEPS[step];
     $("progress-time").textContent = `${seconds} s`;
     showDestination($("progress-destination"), destination);
     const message = messages[Math.floor(seconds / 4) % messages.length];
@@ -290,26 +290,26 @@
         select(id);
       }));
       const notes = [];
-      if (answer.truncated) notes.push("La risposta è troncata: il modello ha raggiunto il limite di lunghezza.");
-      if (answer.focus_source === "empty") notes.push("La KB non lo dice.");
-      if (answer.focus_source === "none") notes.push("Risposta senza fonti: il modello non ha indicato nessuna delle pagine lette.");
-      if (answer.discarded.length) notes.push(`${count(answer.discarded.length, "citazione scartata", "citazioni scartate")}: ${answer.discarded.join(", ")}.`);
+      if (answer.truncated) notes.push("The answer is cut off: the model reached its length limit.");
+      if (answer.focus_source === "empty") notes.push("The KB does not say.");
+      if (answer.focus_source === "none") notes.push("Answer without sources: the model named none of the pages it read.");
+      if (answer.discarded.length) notes.push(`${count(answer.discarded.length, "discarded citation", "discarded citations")}: ${answer.discarded.join(", ")}.`);
       for (const note of notes) fillNotice(make("div", box), note, null, "notice");
-      if (answer.focus.length) drawPages("Si basa su", answer.focus, box);
-      else drawPages(answer.pages.length ? "Pagine lette" : "Nessuna pagina trovata", answer.pages, box);
+      if (answer.focus.length) drawPages("Based on", answer.focus, box);
+      else drawPages(answer.pages.length ? "Pages read" : "No pages found", answer.pages, box);
     } else if (found) {
-      drawPages(found.pages.length ? "Pagine trovate" : "Nessuna pagina trovata", found.pages, box);
+      drawPages(found.pages.length ? "Pages found" : "No pages found", found.pages, box);
     }
 
     if (error) {
       const text = error.stopped
         ? error.step === "graph"
-          ? "Hai smesso di aspettare il grafo."
-          : "Hai smesso di aspettare, ma il modello continua. Per fermarlo esci da questa pagina: la conversazione si perde."
+          ? "You stopped waiting for the graph."
+          : "You stopped waiting, but the model is still running. To stop it, leave this page: the conversation will be lost."
         : FAILED[error.step];
       const model = current();
       const other = error.step !== "graph" && model && model.name !== turn.model.name;
-      const label = other ? `Riprova con ${model.name}, ${where(model.destination)}` : "Riprova";
+      const label = other ? `Retry with ${model.name}, ${where(model.destination)}` : "Retry";
       serverButton(label, () => retry(turn), fillNotice(make("div", box), text, error.message));
     }
 
@@ -319,10 +319,10 @@
       // A retry can answer with another model than the one that searched.
       const used = answer && found.model.name !== turn.model.name ? [found.model, turn.model] : [found.model];
       const names = used.map((m) => m.name);
-      const number = (n) => n.toLocaleString("it");
-      make("span", foot, "", `${names.join(", poi ")} · ${number(read)} token letti, ${number(written)} scritti · ${count(calls, "chiamata", "chiamate")} al modello`);
+      const number = (n) => n.toLocaleString("en");
+      make("span", foot, "", `${names.join(", then ")} · ${number(read)} tokens read, ${number(written)} written · ${count(calls, "model call", "model calls")}`);
       showDestination(make("span", foot), used.some((m) => m.destination !== "local") ? "cloud" : "local");
-      if (turn.graph.result && turn !== active) button("Mostra il suo grafo", () => activate(turn), foot);
+      if (turn.graph.result && turn !== active) button("Show its graph", () => activate(turn), foot);
     }
   }
 
@@ -348,11 +348,11 @@
     $("graph-notice").hidden = true;
     if (next.seeds.length) {
       const args = { seeds: next.seeds.map((s) => s.id), depth: next.depth, expand: next.expand };
-      const text = `Disegno il grafo attorno a ${count(next.seeds.length, "pagina", "pagine")}…`;
+      const text = `Drawing the graph around ${count(next.seeds.length, "page", "pages")}…`;
       const byHand = ({ message }) => {
         if (turn !== active) return;
-        const actions = fillNotice($("graph-notice"), "La modifica al grafo non è riuscita.", message);
-        serverButton("Riprova", () => changeGraph(turn, change), actions);
+        const actions = fillNotice($("graph-notice"), "The graph could not be changed.", message);
+        serverButton("Retry", () => changeGraph(turn, change), actions);
       };
       const result = await run(turn, "graph", args, [text], failed || byHand);
       if (!result) return;
@@ -405,8 +405,8 @@
     const shown = graph?.result ? visible(graph) : { nodes: [], edges: [], groups: 0 };
     $("empty").hidden = shown.nodes.length > 0;
     $("empty").textContent = !active
-      ? "Il grafo compare qui, attorno alle pagine su cui si basa la risposta."
-      : graph.result ? "Nessuna pagina al centro del grafo." : "Questa risposta non ha un grafo.";
+      ? "The graph appears here, around the pages the answer is based on."
+      : graph.result ? "No pages at the center of the graph." : "This answer has no graph.";
     $("legend").hidden = $("fit").hidden = !shown.nodes.length;
     view.show(shown);
     view.hideTypes(hiddenTypes);
@@ -416,7 +416,7 @@
     drawControls();
     drawCard();
     if (graph?.result?.truncated) {
-      fillNotice($("graph-notice"), `Grafo incompleto: sono mostrati solo i ${graph.result.nodes.length} nodi più vicini.`, null, "notice");
+      fillNotice($("graph-notice"), `Incomplete graph: only the ${graph.result.nodes.length} closest nodes are shown.`, null, "notice");
     }
   }
 
@@ -434,10 +434,10 @@
       button(title, () => select(id), item, "name").title = id;
       const remove = button("×", () => unpin(id), item);
       remove.disabled = off;
-      remove.setAttribute("aria-label", `Togli ${title}`);
+      remove.setAttribute("aria-label", `Remove ${title}`);
     }
     if (graph.removed.length) {
-      button(`Rimetti ${count(graph.removed.length, "nodo tolto", "nodi tolti")}`, () => setRemoved([]), make("li", $("seeds")));
+      button(`Restore ${count(graph.removed.length, "node", "nodes")}`, () => setRemoved([]), make("li", $("seeds")));
     }
   }
 
@@ -462,7 +462,7 @@
       path.setAttribute("class", "mark");
       path.setAttribute("d", shape);
       svg.append(path);
-      label.append(svg, `${type || "senza tipo"} (${counts.get(type)})`);
+      label.append(svg, `${type || "no type"} (${counts.get(type)})`);
       return label;
     }));
   }
@@ -483,16 +483,16 @@
     const page = active.answer.pages.find((p) => p.id === id);
     const reason = active.answer.focus.find((p) => p.id === id)?.reason;
     $("card-title").textContent = node?.title || page?.title || id;
-    $("card-meta").textContent = [id, node?.type, node ? "" : "non è nel grafo"].filter(Boolean).join(" · ");
+    $("card-meta").textContent = [id, node?.type, node ? "" : "not in the graph"].filter(Boolean).join(" · ");
     $("card-reason").textContent = reason || "";
     $("card-actions").replaceChildren();
     if (!node) return;
-    if (isSeed(id)) serverButton("Togli dal centro", () => unpin(id), $("card-actions"));
+    if (isSeed(id)) serverButton("Remove from center", () => unpin(id), $("card-actions"));
     else {
-      serverButton("Fissa al centro", () => pin(id), $("card-actions"));
-      button("Togli dal grafo", () => setRemoved([...active.graph.removed, id]), $("card-actions"));
+      serverButton("Pin to center", () => pin(id), $("card-actions"));
+      button("Hide from graph", () => setRemoved([...active.graph.removed, id]), $("card-actions"));
     }
-    if (node.hub && !node.seed) serverButton(node.expanded ? "Richiudi" : "Espandi", () => toggleHub(id), $("card-actions"));
+    if (node.hub && !node.seed) serverButton(node.expanded ? "Collapse" : "Expand", () => toggleHub(id), $("card-actions"));
   }
 
   // --- events --------------------------------------------------------------------------

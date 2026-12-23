@@ -29,7 +29,7 @@ A *sextant* tells you where you are on the map. This one does the same for a que
 4. 🔭 **Ask again, go deeper.** A new question gets its own graph, here widened to depth 2.
 5. ⏪ **Go back.** Every answer keeps its graph.
 
-The bookshop is made up and the answers are scripted. The page's interface is in Italian for now.
+The bookshop is made up and the answers are scripted.
 
 ## ✨ Features
 
