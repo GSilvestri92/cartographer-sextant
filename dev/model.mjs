@@ -8,15 +8,15 @@ const B = "[[auth/access]]";
 
 // The first word of the question chooses the answer; any other question gets "normal".
 export const ANSWERS = {
-  normal: { text: `Dopo 5 tentativi il login si ferma ${A}, e vale per ogni **ospite** ${B}.` + FOCUS(`${A}: definisce il limite`, `${B}: dice chi accede`) },
-  inventata: { text: `Il limite è 5 ${A}, come spiega [[auth/inventata]].` + FOCUS(`${A}: definisce il limite`, "[[auth/altra]]: non esiste") },
-  senzablocco: { text: `Il limite è 5 ${A}.` },
-  troncata: { text: `Il limite è 5 ${A} e poi`, cut: true },
-  troncatablocco: { text: `Il limite è 5.\n\n\`\`\`focus\n${A}: definisce il lim`, cut: true },
-  vuota: { text: `La KB non lo dice; la pagina più vicina è ${A}.` + FOCUS() },
-  nessuna: { text: `La KB non lo dice; la pagina più vicina è ${A}.` + FOCUS("none") },
-  senzafonti: { text: "Di solito il limite è 5." },
-  lenta: { text: `Il limite è 5 ${A}.` + FOCUS(`${A}: definisce il limite`), wait: 12000 },
+  normal: { text: `After 5 attempts the login stops ${A}, and this holds for every **guest** ${B}.` + FOCUS(`${A}: sets the limit`, `${B}: says who has access`) },
+  invented: { text: `The limit is 5 ${A}, as [[auth/invented]] explains.` + FOCUS(`${A}: sets the limit`, "[[auth/other]]: does not exist") },
+  noblock: { text: `The limit is 5 ${A}.` },
+  cut: { text: `The limit is 5 ${A} and then`, cut: true },
+  cutblock: { text: `The limit is 5.\n\n\`\`\`focus\n${A}: sets the lim`, cut: true },
+  empty: { text: `The KB does not say; the closest page is ${A}.` + FOCUS() },
+  none: { text: `The KB does not say; the closest page is ${A}.` + FOCUS("none") },
+  nosources: { text: "The limit is usually 5." },
+  slow: { text: `The limit is 5 ${A}.` + FOCUS(`${A}: sets the limit`), wait: 12000 },
 };
 
 // script: [{question, queries, text}] of the demo; without it, ANSWERS.
@@ -31,9 +31,9 @@ export function startModel(port, script) {
       if (!wantsJSON) return { text: asked.text, wait: 3500 };
       return { text: JSON.stringify(system.includes("prepare searches") ? { queries: asked.queries } : { enough: true, queries: [] }), wait: 700 };
     }
-    // Two more first words, for the search: "nonjson" breaks the plan, "altrogiro" asks for a second round.
-    if (wantsJSON && system.includes("prepare searches")) return { text: last.startsWith("nonjson") ? "boh" : JSON.stringify({ queries: ["login"] }) };
-    if (wantsJSON) return { text: JSON.stringify(last.includes("Question: altrogiro") ? { enough: false, queries: ["login", "budget"] } : { enough: true, queries: [] }) };
+    // Two more first words, for the search: "nonjson" breaks the plan, "anotherround" asks for a second round.
+    if (wantsJSON && system.includes("prepare searches")) return { text: last.startsWith("nonjson") ? "no idea" : JSON.stringify({ queries: ["login"] }) };
+    if (wantsJSON) return { text: JSON.stringify(last.includes("Question: anotherround") ? { enough: false, queries: ["login", "budget"] } : { enough: true, queries: [] }) };
     const question = last.split("Question: ").at(-1);
     return ANSWERS[question.split(/\W/)[0].toLowerCase()] || ANSWERS.normal;
   }
@@ -50,7 +50,7 @@ export function startModel(port, script) {
     };
     const system = (body?.messages || []).filter((m) => m.role === "system").map((m) => m.content).join("\n");
 
-    if (path.startsWith("/api/") && state.down) return send(503, { error: "spento" });
+    if (path.startsWith("/api/") && state.down) return send(503, { error: "off" });
     if (path === "/api/tags") return send(200, { models: [{ name: "gemma4:12b" }, { name: "nomic-embed-text" }] });
     if (path === "/api/chat") {
       const r = reply(system, body.messages, !!body.format);

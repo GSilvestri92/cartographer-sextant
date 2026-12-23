@@ -1,13 +1,13 @@
-# Segreti e configurazione locale
+# Secrets and local configuration
 .env
 .env.*
 !.env.example
 .claude/settings.local.json
 
-# Store locale dei plugin fissati
+# Local store of the pinned plugins
 /store/
 
-# Sistema ed editor
+# System and editors
 .DS_Store
 Thumbs.db
 .vscode/

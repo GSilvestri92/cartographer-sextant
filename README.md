@@ -123,7 +123,7 @@ Models and keys, Claude and Gemini included, are configured in [astrolabe](https
 
 The last three need Node, Cartographer, a host name that points to `127.0.0.1` (Docker Desktop's by default, or your own in `SEXTANT_DEV_HOST`), and the repositories of astrolabe and Inset cloned next to this one, at the versions above.
 
-📚 The project documentation is in Italian: [specification](docs/spec.md), [decisions](docs/adr/), [glossary](GLOSSARY.md) and [rules for agents](AGENTS.md).
+📚 Contributions are welcome, in English. Start from the project documentation: [specification](docs/spec.md), [decisions](docs/adr/), [glossary](GLOSSARY.md) and [rules for agents](AGENTS.md).
 
 ## 📄 License
 
