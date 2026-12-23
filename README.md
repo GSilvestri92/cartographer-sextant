@@ -21,3 +21,7 @@ Le skill sono in `.claude/skills/`, da [mattpocock/skills](https://github.com/ma
 - **Inset** (`cartographer-inset`) è una dipendenza: fornisce il sottografo.
 - [cartographer-astrolabe](https://github.com/elmassao/cartographer-astrolabe) e [cartographer-chatllm](https://github.com/elmassao/cartographer-chatllm) coprono già i modelli e la chat: il confronto è nella [specifica](docs/spec.md#lavoro-già-esistente).
 - **Almanac** (`cartographer-almanac`) è indipendente.
+
+## Licenza
+
+[MIT](LICENSE). Le skill in `.claude/skills/` seguono la licenza del loro repository.
