@@ -10,6 +10,7 @@ A [Cartographer](https://github.com/BeppeTemp/cartographer) plugin that adds a c
 ![Status: preview](https://img.shields.io/badge/status-preview-b35c00)
 ![Cartographer 0.33.0 or later](https://img.shields.io/badge/cartographer-%E2%89%A5%200.33.0-6a4ce2)
 ![KB access: read-only](https://img.shields.io/badge/KB%20access-read--only-008a17)
+[![Test](https://github.com/GSilvestri92/cartographer-sextant/actions/workflows/test.yml/badge.svg)](https://github.com/GSilvestri92/cartographer-sextant/actions/workflows/test.yml)
 [![MIT license](https://img.shields.io/badge/license-MIT-666666)](LICENSE)
 
 <img src="docs/media/demo.gif" width="880" alt="Sextant demo: a question gets an answer with two citations, and the graph of those two pages appears beside it. A second question replaces the graph, which is then widened to depth 2. Going back to the first answer brings its graph back.">

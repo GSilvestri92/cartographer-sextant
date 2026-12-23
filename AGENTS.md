@@ -40,6 +40,8 @@ node dev/server.mjs
 
 Apre lo stesso ambiente su `http://127.0.0.1:8743/ui/`, per provare la pagina. La prima parola della domanda sceglie la risposta del modello finto (`dev/model.mjs`). Serve Chrome o un altro browser: il pannello browser dell'app Claude blocca i file della pagina. Con `--demo` usa la libreria inventata di `dev/demo.json`, con risposte già scritte: immagini e GIF del README (`docs/media/`) vengono da lì, mai dalla KB vera.
 
+La CI (`.github/workflows/test.yml`) lancia `plugin validate` e i test a ogni PR e a ogni push su `main`. Cartographer, astrolabe e Inset vi sono fissati a una versione precisa: aggiornali lì quando cambia quella usata qui.
+
 ## Regole
 
 - L'approvazione di un plugin è dell'utente: mai `--yes` né `--approve-plugins` senza una sua richiesta esplicita per quel plugin.

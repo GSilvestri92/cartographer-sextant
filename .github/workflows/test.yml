@@ -1,0 +1,54 @@
+name: Test
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  CARTOGRAPHER_VERSION: v0.33.1
+  CARTOGRAPHER_SHA256: 52ad655085730ede11929d4082c6daef17580981ff91b2ec9c06be975c103490
+  SEXTANT_DEV_HOST: sextant-dev.internal
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: cartographer-sextant
+    steps:
+      # The tests look for astrolabe and Inset beside this repository.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: cartographer-sextant
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: elmassao/cartographer-astrolabe
+          ref: 66752f2e3f94ca2ee3eed4f4600d98fb73c05737 # 0.4.0
+          path: cartographer-astrolabe
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: GSilvestri92/cartographer-inset
+          ref: d972d802b159f70472a2ae8dfe2ce372472fc9d5 # 0.1.2
+          path: cartographer-inset
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - name: Install Cartographer
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/cartographer" "https://github.com/BeppeTemp/cartographer/releases/download/$CARTOGRAPHER_VERSION/cartographer-linux-amd64"
+          echo "$CARTOGRAPHER_SHA256  $RUNNER_TEMP/cartographer" | sha256sum --check
+          sudo install "$RUNNER_TEMP/cartographer" /usr/local/bin/cartographer
+      - name: Name for the fake model
+        run: echo "127.0.0.1 $SEXTANT_DEV_HOST" | sudo tee -a /etc/hosts
+      # The digest depends on the bytes of plugin/.
+      - name: LF line endings
+        run: '! git ls-files --eol plugin | grep crlf'
+      - run: cartographer plugin validate plugin
+      - run: node --test dev/test.mjs
