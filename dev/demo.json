@@ -1,0 +1,146 @@
+{
+ "pages": [
+  {
+   "id": "systems/checkout",
+   "title": "Checkout",
+   "type": "System",
+   "status": "active",
+   "body": "Turns a basket into a paid order for the Lighthouse bookshop.\n\n## How it works\n\n1. Reserves the books in the [[systems/orders-db|orders database]].\n2. Charges the card through the [[systems/payments-api|payments API]].\n3. Confirms the order, or releases the books.\n\n## Good to know\n\n- Every charge carries a key, as decided in [[decisions/idempotent-payments|Idempotent payments]].\n- The key exists because of the [[incidents/double-charge|double charge]] of March."
+  },
+  {
+   "id": "systems/payments-api",
+   "title": "Payments API",
+   "type": "System",
+   "status": "active",
+   "body": "Talks to the card provider. Runs on the [[systems/platform|platform]] and follows [[decisions/idempotent-payments|Idempotent payments]]."
+  },
+  {
+   "id": "systems/orders-db",
+   "title": "Orders database",
+   "type": "System",
+   "status": "active",
+   "body": "Orders and stock. Hosted on the [[systems/platform|platform]], restored with [[runbooks/restore-backup|Restore a backup]]."
+  },
+  {
+   "id": "decisions/idempotent-payments",
+   "title": "Idempotent payments",
+   "type": "Decision",
+   "status": "active",
+   "body": "A retried payment never charges twice: each attempt sends the same key."
+  },
+  {
+   "id": "incidents/double-charge",
+   "title": "Double charge",
+   "type": "Incident",
+   "status": "done",
+   "body": "A timeout made 14 customers pay twice. Fixed with [[runbooks/refund|Refund a customer]]."
+  },
+  {
+   "id": "runbooks/refund",
+   "title": "Refund a customer",
+   "type": "Runbook",
+   "status": "active",
+   "body": "Find the charge, refund it, write to the customer."
+  },
+  {
+   "id": "runbooks/restore-backup",
+   "title": "Restore a backup",
+   "type": "Runbook",
+   "status": "active",
+   "body": "Stop writes, restore the last snapshot, check the counts."
+  },
+  {
+   "id": "systems/catalog-search",
+   "title": "Catalog search",
+   "type": "System",
+   "status": "active",
+   "body": "Finds a book by title, author or topic. Reads the [[systems/search-index|search index]] and applies [[decisions/typo-tolerance|Typo tolerance]]."
+  },
+  {
+   "id": "systems/search-index",
+   "title": "Search index",
+   "type": "System",
+   "status": "active",
+   "body": "Rebuilt every night on the [[systems/platform|platform]], or by hand with [[runbooks/reindex|Rebuild the index]]."
+  },
+  {
+   "id": "decisions/typo-tolerance",
+   "title": "Typo tolerance",
+   "type": "Decision",
+   "status": "active",
+   "body": "One wrong letter still finds the book."
+  },
+  {
+   "id": "runbooks/reindex",
+   "title": "Rebuild the index",
+   "type": "Runbook",
+   "status": "active",
+   "body": "Build a new index beside the old one, then swap them. Needed after the [[incidents/empty-results|empty results]] of June."
+  },
+  {
+   "id": "incidents/empty-results",
+   "title": "Empty results",
+   "type": "Incident",
+   "status": "done",
+   "body": "A half-built index went live and searches found nothing."
+  },
+  {
+   "id": "systems/platform",
+   "title": "Platform",
+   "type": "System",
+   "status": "active",
+   "body": "The cluster everything runs on. Set up in [[decisions/one-cluster|One cluster]], watched by [[systems/monitoring|Monitoring]] and changed with [[runbooks/deploy|Deploy a service]]."
+  },
+  {
+   "id": "decisions/one-cluster",
+   "title": "One cluster",
+   "type": "Decision",
+   "status": "active",
+   "body": "A small team runs one cluster, not three."
+  },
+  {
+   "id": "systems/monitoring",
+   "title": "Monitoring",
+   "type": "System",
+   "status": "active",
+   "body": "Metrics and alerts for every service."
+  },
+  {
+   "id": "runbooks/deploy",
+   "title": "Deploy a service",
+   "type": "Runbook",
+   "status": "active",
+   "body": "Merge, wait for the checks, watch the rollout."
+  },
+  {
+   "id": "systems/newsletter",
+   "title": "Newsletter",
+   "type": "System",
+   "status": "active",
+   "body": "Monthly picks, sent from the [[systems/platform|platform]]."
+  },
+  {
+   "id": "systems/storefront",
+   "title": "Storefront",
+   "type": "System",
+   "status": "active",
+   "body": "The public site, served from the [[systems/platform|platform]]."
+  }
+ ],
+ "answers": [
+  {
+   "question": "Can a customer be charged twice?",
+   "queries": [
+    "charge"
+   ],
+   "text": "No. Every attempt to pay sends **the same key**, so a retried payment never charges twice ([[decisions/idempotent-payments]]).\n\nThe rule exists because it did happen: in March a timeout made 14 customers pay twice ([[incidents/double-charge]]).\n\n```focus\n[[decisions/idempotent-payments]]: states the rule that prevents it\n[[incidents/double-charge]]: explains why the rule exists\n```"
+  },
+  {
+   "question": "What if search finds nothing?",
+   "queries": [
+    "index"
+   ],
+   "text": "Suspect a half-built index: it went live in June and searches found nothing ([[incidents/empty-results]]).\n\nBuild a new index **beside the old one**, then swap them ([[runbooks/reindex]]).\n\n```focus\n[[runbooks/reindex]]: gives the steps to fix it\n[[incidents/empty-results]]: describes the same symptom\n```"
+  }
+ ]
+}

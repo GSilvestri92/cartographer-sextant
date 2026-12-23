@@ -260,7 +260,7 @@ Restano da provare, con i modelli veri:
 
 ## Stato
 
-La versione 0.1.0 è scritta e supera `plugin validate`. Le modifiche ad astrolabe (0.4.0) e chatllm (0.3.0) sono pronte su branch locali: mancano la issue sulla forma del focus e le due PR.
+La versione 0.1.0 è scritta e supera `plugin validate`. Le modifiche ad astrolabe (0.4.0) e chatllm (0.3.0) non sono ancora pubblicate. Per astrolabe c'è una [PR](https://github.com/elmassao/cartographer-astrolabe/pull/1). Per chatllm c'è una [issue](https://github.com/elmassao/cartographer-chatllm/issues/1) sulla forma del focus, e la PR segue la risposta.
 
 | Criterio | Stato |
 |---|---|

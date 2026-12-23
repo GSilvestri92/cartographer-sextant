@@ -18,12 +18,18 @@ export const ANSWERS = {
   lenta: { text: `Il limite è 5 ${A}.` + FOCUS(`${A}: definisce il limite`), wait: 12000 },
 };
 
-export function startModel(port) {
+// script: [{question, queries, text}] of the demo; without it, ANSWERS.
+export function startModel(port, script) {
   const requests = []; // {path, headers, body} of every call, for the tests
   const state = { down: false }; // down: Ollama answers 503
 
   function reply(system, messages, wantsJSON) {
     const last = messages.at(-1).content;
+    if (script) {
+      const asked = script.find((a) => last.endsWith(a.question) || last.includes(`Question: ${a.question}`)) || script[0];
+      if (!wantsJSON) return { text: asked.text, wait: 3500 };
+      return { text: JSON.stringify(system.includes("prepare searches") ? { queries: asked.queries } : { enough: true, queries: [] }), wait: 700 };
+    }
     if (wantsJSON && system.includes("prepare searches")) return { text: JSON.stringify({ queries: ["login"] }) };
     if (wantsJSON) return { text: JSON.stringify({ enough: true, queries: [] }) };
     const question = last.split("Question: ").at(-1);
