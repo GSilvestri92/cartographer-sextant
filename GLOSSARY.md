@@ -1,29 +1,29 @@
 # Sextant
 
-Sextant risponde a una domanda leggendo una KB e mostra la risposta insieme alla parte del grafo su cui si basa.
+Sextant answers a question by reading a KB and shows the answer together with the part of the graph it is based on.
 
 ## Language
 
 **Focus**:
-Le pagine su cui il modello dichiara di aver basato la risposta, ognuna con il suo motivo. Sono i seed iniziali del grafo in Inset.
-_Avoid_: fonti, risultati
+The pages on which the model says it based the answer, each with its reason. They are the initial seeds of the graph in Inset.
+_Avoid_: sources, results
 
-**Pagina letta**:
-Una pagina data al modello per rispondere. Può non entrare nel focus.
-_Avoid_: fonte, candidato
+**Page read**:
+A page given to the model to answer from. It may not be part of the focus.
+_Avoid_: source, candidate
 
-**Citazione**:
-Un rimando a una pagina dentro il testo della risposta.
-_Avoid_: riferimento, link
+**Citation**:
+A pointer to a page inside the text of the answer.
+_Avoid_: reference, link
 
-**Motivo**:
-La frase con cui il modello spiega perché una pagina è nel focus.
-_Avoid_: spiegazione, punteggio
+**Reason**:
+The sentence with which the model explains why a page is in the focus.
+_Avoid_: explanation, score
 
-**Passo**:
-Una delle tre parti di una domanda: cerca, rispondi, grafo.
-_Avoid_: giro, fase, chiamata al modello
+**Step**:
+One of the three parts of a question: search, answer, graph.
+_Avoid_: round, phase, model call
 
-**Destinazione**:
-Dove va il testo delle pagine lette: locale, se resta nella tua rete, o cloud. La dichiara chi configura il modello.
+**Destination**:
+Where the text of the pages read goes: local, if it stays in your network, or cloud. It is declared by whoever configures the model.
 _Avoid_: provider, backend

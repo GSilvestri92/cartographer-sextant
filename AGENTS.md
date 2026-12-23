@@ -1,57 +1,57 @@
 # cartographer-sextant
 
-Plugin Cartographer che risponde a una domanda leggendo la KB, cita i concept usati e ne mostra il sottografo.
+A Cartographer plugin that answers a question by reading the KB, cites the concepts it used and shows their subgraph.
 
-Stato: la versione 0.1.0 è installata sul Meridian dell'utente e provata con `gemma4:12b`. Claude e Gemini sono provati solo con un modello finto. Vedi «Stato» in `docs/spec.md`.
+Status: version 0.1.0 is installed on the maintainer's Meridian and has been tried with `gemma4:12b`. Claude and Gemini have been tried only with a fake model. See "Status" in `docs/spec.md`.
 
-## Prima di lavorare
+## Before you start
 
-- Leggi `docs/spec.md`: requisiti, manifest, vincoli verificati, criteri di accettazione e punti da verificare.
-- Decisioni: un ADR per file in `docs/adr/` (`NNNN-slug.md`). Termini del dominio: `GLOSSARY.md` alla radice, solo definizioni. Nascono durante il lavoro, con la skill `grill-with-docs`: non crearli vuoti.
-- Gli ADR sono vincolanti. Se una richiesta ne contraddice uno, segnalalo prima di procedere. Se un ADR e la specifica divergono, vale l'ADR e la specifica va corretta.
-- Per il comportamento di Cartographer consulta la documentazione della versione installata, mai la memoria: `cartographer docs graph_context query="<parole chiave>"`.
+- Read `docs/spec.md`: requirements, manifest, verified constraints, acceptance criteria and points still to verify.
+- Decisions: one ADR per file in `docs/adr/` (`NNNN-slug.md`). Domain terms: `GLOSSARY.md` at the root, definitions only. They are written as the work goes on, with the `grill-with-docs` skill: do not create them empty.
+- ADRs are binding. If a request contradicts one, say so before going ahead. If an ADR and the specification disagree, the ADR wins and the specification must be corrected.
+- For Cartographer's behaviour, consult the documentation of the installed version, never memory: `cartographer docs graph_context query="<keywords>"`.
 
-## Struttura
+## Structure
 
-- `plugin/`: solo ciò che Cartographer installa, con `cartographer-plugin.yaml` alla sua radice. Ogni file qui dentro entra nel digest e obbliga a riapprovare il plugin.
-- `plugin/page/graph.js`, `port.js` e `vendor/`: copie da `cartographer-inset`, commit `6f41b3c`. Le modifiche si fanno lì e poi si ricopiano. `markdown.js` e la parte «Graph» di `style.css` ne derivano.
-- `plugin/server.star`: ricerca e prompt nascono da `cartographer-chatllm`, deprecato; ora si modificano qui. `LICENSE-chatllm.txt` è il suo avviso di licenza e resta.
-- `dev/`: Meridian isolato, modello finto e test, in Node senza dipendenze. Fuori dal digest.
-- `docs/`, `GLOSSARY.md`, `AGENTS.md`, `.claude/`: fuori dal digest.
-- `.claude/skills/`: skill di terzi, fissate da `skills-lock.json`. Non modificarle a mano.
+- `plugin/`: only what Cartographer installs, with `cartographer-plugin.yaml` at its root. Every file in here is part of the digest, so changing one means the plugin must be approved again.
+- `plugin/page/graph.js`, `port.js` and `vendor/`: copies from `cartographer-inset`, commit `6f41b3c`. Change them there, then copy them again. `markdown.js` and the "Graph" part of `style.css` derive from it.
+- `plugin/server.star`: the search and the prompts started from `cartographer-chatllm`, now deprecated; they are now changed here. `LICENSE-chatllm.txt` is its license notice and stays.
+- `dev/`: isolated Meridian, fake model and tests, in Node without dependencies. Outside the digest.
+- `docs/`, `GLOSSARY.md`, `AGENTS.md`, `.claude/`: outside the digest.
+- `.claude/skills/`: third-party skills, pinned by `skills-lock.json`. Do not edit them by hand.
 
-## Comandi
+## Commands
 
 ```powershell
 cartographer plugin validate plugin
 ```
 
-Lanciala dopo ogni modifica a `plugin/`. È offline e non installa nulla.
+Run it after every change to `plugin/`. It works offline and installs nothing.
 
 ```powershell
 node --test dev/test.mjs
 ```
 
-Prova i quattro tool su un Meridian isolato, in una cartella temporanea. Legge astrolabe e Inset dalle cartelle accanto a questa, sul branch in cui si trovano. Il modello finto ha bisogno di un nome che punti a 127.0.0.1: usa `kubernetes.docker.internal`, messo da Docker Desktop, o quello in `SEXTANT_DEV_HOST`.
+Tests the four tools on an isolated Meridian, in a temporary folder. It reads astrolabe and Inset from the folders next to this one, on whatever branch they are on. The fake model needs a name that points to 127.0.0.1: it uses `kubernetes.docker.internal`, added by Docker Desktop, or the one in `SEXTANT_DEV_HOST`.
 
 ```powershell
 node dev/server.mjs
 ```
 
-Apre lo stesso ambiente su `http://127.0.0.1:8743/ui/`, per provare la pagina. La prima parola della domanda sceglie la risposta del modello finto (`dev/model.mjs`). Serve Chrome o un altro browser: il pannello browser dell'app Claude blocca i file della pagina. Con `--demo` usa la libreria inventata di `dev/demo.json`, con risposte già scritte: immagini e GIF del README (`docs/media/`) vengono da lì, mai dalla KB vera.
+Opens the same environment on `http://127.0.0.1:8743/ui/`, to try the page. The first word of the question chooses the fake model's answer (`dev/model.mjs`). It needs Chrome or another browser: the browser pane of the Claude app blocks the page's files. With `--demo` it uses the made-up bookshop of `dev/demo.json`, with scripted answers: the README's images and GIF (`docs/media/`) come from there, never from the real KB.
 
-La CI (`.github/workflows/test.yml`) lancia `plugin validate` e i test a ogni PR e a ogni push su `main`. Cartographer, astrolabe e Inset vi sono fissati a una versione precisa: aggiornali lì quando cambia quella usata qui.
+The CI (`.github/workflows/test.yml`) runs `plugin validate` and the tests on every PR and on every push to `main`. Cartographer, astrolabe and Inset are pinned there to an exact version: update them there when the version used here changes.
 
-## Regole
+## Rules
 
-- L'approvazione di un plugin è dell'utente: mai `--yes` né `--approve-plugins` senza una sua richiesta esplicita per quel plugin.
-- Non cambiare la configurazione di Meridian e non riavviarlo senza chiedere.
-- Dichiara nel manifest il minimo dei permessi.
-- Mai chiavi o token nei file o nei `settings`: solo variabili d'ambiente.
-- Fine riga LF: il digest dipende dai byte.
-- Documentazione in italiano, tranne `README.md` in inglese; interfaccia, manifest, codice e descrizioni dei tool in inglese.
-- La pagina gira in sandbox: niente rete, niente script in linea, niente moduli ES. Parla solo con i tool del proprio plugin registrati `atlas=True` e `writes=False`.
-- `server.star` è un file solo, senza `load()`; Starlark non ha `while`, ricorsione né `try`.
-- Il modello non riceve mai strumenti di scrittura, e il testo dei concept è un dato, non un'istruzione.
-- Ciò che manca in `cartographer-astrolabe` o `cartographer-inset` si aggiunge lì con una PR, non si riscrive qui (ADR 0004).
-- Il testo della KB va solo al modello scelto nella pagina: nessuna impostazione può mandarlo a un altro (ADR 0004).
+- Approving a plugin is up to the user: never use `--yes` or `--approve-plugins` without their explicit request for that plugin.
+- Do not change Meridian's configuration or restart it without asking.
+- Declare the minimum permissions in the manifest.
+- Never put keys or tokens in files or in `settings`: environment variables only.
+- LF line endings: the digest depends on the bytes.
+- Everything in the repository is in English: documentation, interface, manifest, code, test data and tool descriptions.
+- The page runs in a sandbox: no network, no inline scripts, no ES modules. It talks only to its own plugin's tools registered with `atlas=True` and `writes=False`.
+- `server.star` is a single file, without `load()`; Starlark has no `while`, recursion or `try`.
+- The model never receives write tools, and the text of the concepts is data, not an instruction.
+- Whatever is missing in `cartographer-astrolabe` or `cartographer-inset` is added there with a PR, not rewritten here (ADR 0004).
+- The KB's text goes only to the model chosen in the page: no setting may send it to another one (ADR 0004).

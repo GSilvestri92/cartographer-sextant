@@ -1,22 +1,22 @@
-# Specifica di Sextant
+# Sextant specification
 
-Fonte: [proposta di requisito](https://claude.ai/artifact/9ByRPAXPsr88goqcyyA1bZ#0c2df610-74ea), letta il 2026-12-23. Le parti segnate **Verifica** vengono dai controlli fatti lo stesso giorno su documentazione e sorgente di Cartographer 0.33.0, la versione installata, e sul codice di astrolabe 0.3.0, chatllm 0.2.0 e Inset 0.1.0. Astrolabe 0.4.0 contiene le modifiche che servivano.
+Source: [requirement proposal](https://claude.ai/artifact/9ByRPAXPsr88goqcyyA1bZ#0c2df610-74ea), read on 2026-12-23. The parts marked **Verified** come from checks made on the same day against the documentation and source of Cartographer 0.33.0, the installed version, and the code of astrolabe 0.3.0, chatllm 0.2.0 and Inset 0.1.0. Astrolabe 0.4.0 contains the changes that were needed.
 
-Sextant risponde a una domanda leggendo la KB, cita i concept usati e ne disegna il sottografo. Il sestante fa il punto: da una domanda ricava dove sei sulla carta.
+Sextant answers a question by reading the KB, cites the concepts it used and draws their subgraph. A sextant fixes your position: from a question, it works out where you are on the map.
 
-I termini sono definiti in [GLOSSARY.md](../GLOSSARY.md), le decisioni in [adr/](adr/).
+The terms are defined in [GLOSSARY.md](../GLOSSARY.md), the decisions in [adr/](adr/).
 
-## Come si divide il lavoro
+## How the work is divided
 
-Sextant cerca nella KB e risponde; per i modelli e per il grafo usa altri due plugin: [ADR 0004](adr/0004-ricerca-e-risposta-in-sextant.md).
+Sextant searches the KB and answers; for the models and for the graph it uses two other plugins: [ADR 0004](adr/0004-search-and-answer-in-sextant.md).
 
-| Plugin | Ruolo |
+| Plugin | Role |
 |---|---|
-| [astrolabe](https://github.com/elmassao/cartographer-astrolabe) | Parla con i modelli. Dalla 0.4.0 accetta timeout e tetto ai token per ogni chiamata, riporta la destinazione di ogni modello e ha i backend per Claude e chat completions |
-| [Inset](https://github.com/GSilvestri92/cartographer-inset) | Calcola il sottografo con `subgraph` ([contratto](https://github.com/GSilvestri92/cartographer-inset/blob/main/docs/adr/0002-contratto-di-subgraph.md)) |
-| Sextant | Ricerca, risposta e focus; pagina con risposta e grafo, controllo a mano dei nodi |
+| [astrolabe](https://github.com/elmassao/cartographer-astrolabe) | Talks to the models. Since 0.4.0 it accepts a timeout and a token cap for each call, reports the destination of each model and has the backends for Claude and chat completions |
+| [Inset](https://github.com/GSilvestri92/cartographer-inset) | Computes the subgraph with `subgraph` ([contract](https://github.com/GSilvestri92/cartographer-inset/blob/main/docs/adr/0002-subgraph-contract.md)) |
+| Sextant | Search, answer and focus; page with the answer and the graph, manual control of the nodes |
 
-Il ciclo di ricerca e i prompt vengono da [chatllm](https://github.com/elmassao/cartographer-chatllm), deprecato dal suo proprietario. Siamo contributor di astrolabe: le modifiche entrano con una PR approvata dal proprietario `elmassao`.
+The search loop and the prompts come from [chatllm](https://github.com/elmassao/cartographer-chatllm), deprecated by its owner. We are contributors to astrolabe: changes go in with a PR approved by the owner, `elmassao`.
 
 ## Manifest
 
@@ -38,239 +38,241 @@ components:
     permissions: {kb: read}
   atlas:
     sdk: {page: 1}
-# settings: vedi sotto
+# settings: see below
 ```
 
-Sextant chiede solo `kb: read`, per cercare e leggere le pagine come l'utente che fa la domanda. Modelli e chiavi si configurano in astrolabe.
+Sextant asks only for `kb: read`, to search and read the pages as the user who asks the question. Models and keys are configured in astrolabe.
 
-| Impostazione | Predefinito | Cosa limita |
+| Setting | Default | What it limits |
 |---|---|---|
-| `max_rounds` | 2 | Giri di ricerca |
-| `search_limit` | 6 | Risultati letti da ogni ricerca |
-| `max_pages` | 6 | Pagine date al modello |
-| `max_context_chars` | 24.000 | Caratteri di pagine dati al modello |
-| `history_turns` | 6 | Coppie domanda-risposta mandate come storia |
-| `num_ctx` | 16.384 | Contesto chiesto a Ollama |
-| `search_timeout`, `search_max_tokens` | 90 s, 2.000 | Ogni chiamata al modello in «cerca» |
-| `answer_timeout`, `answer_max_tokens` | 270 s, 4.000 | La chiamata al modello in «rispondi» |
+| `max_rounds` | 2 | Search rounds |
+| `search_limit` | 6 | Results read from each search |
+| `max_pages` | 6 | Pages given to the model |
+| `max_context_chars` | 24,000 | Characters of pages given to the model |
+| `history_turns` | 6 | Question-answer pairs sent as history |
+| `num_ctx` | 16,384 | Context requested from Ollama |
+| `search_timeout`, `search_max_tokens` | 90 s, 2,000 | Each model call in "search" |
+| `answer_timeout`, `answer_max_tokens` | 270 s, 4,000 | The model call in "answer" |
 
-I timeout devono stare sotto il `call_timeout` del pin, che copre l'intero passo.
+The timeouts must stay below the pin's `call_timeout`, which covers the whole step.
 
-## Modelli
+## Models
 
-| Destinazione | Provider | Come si raggiunge |
+| Destination | Provider | How it is reached |
 |---|---|---|
-| Locale | Ollama, per primo `gemma4:12b` | `ollama.internal` |
+| Local | Ollama, starting with `gemma4:12b` | `ollama.internal` |
 | Cloud | Claude | Messages API, `api.anthropic.com` |
 | Cloud | Gemini | Chat completions, `generativelanguage.googleapis.com/v1beta/openai` |
 
-- **Modello locale.** `gemma4:12b` occupa circa 8 GB e dovrebbe stare intero nei 16 GB della scheda. `gemma4:26b`, usato da risparmione, è più accurato ma ne occupa circa 19: si prova dopo, cambiando un'impostazione.
-- **Claude** non passa dallo strato compatibile con OpenAI, che [Anthropic consiglia solo per prove e confronti](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
-- **OpenAI** funziona già con il backend `responses` di astrolabe, ma non è tra i criteri della v1. llama.cpp e LM Studio potranno usare il backend chat completions, senza garanzie nella v1.
-- **Gemini** richiede un progetto con fatturazione attiva: [i termini](https://ai.google.dev/gemini-api/terms) escludono l'uso dei testi per migliorare i prodotti solo nei servizi a pagamento.
-- `ollama.internal` va associato a `127.0.0.1` nel file hosts. Sul computer dell'utente la riga c'è dal 2026-12-23.
+- **Local model.** `gemma4:12b` takes about 8 GB and should fit entirely in the 16 GB of the maintainer's graphics card. `gemma4:26b`, used by another project of the maintainer, is more accurate but takes about 19: it will be tried later, by changing a setting.
+- **Claude** does not go through the OpenAI-compatible layer, which [Anthropic recommends only for testing and comparison](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
+- **OpenAI** already works with astrolabe's `responses` backend, but is not among the v1 criteria. llama.cpp and LM Studio will be able to use the chat completions backend, with no guarantees in v1.
+- **Gemini** requires a project with active billing: [the terms](https://ai.google.dev/gemini-api/terms) rule out using the texts to improve the products only in the paid services.
+- `ollama.internal` must be mapped to `127.0.0.1` in the hosts file. The maintainer's computer has had the line since 2026-12-23.
 
-**Destinazione.** La dichiara l'operatore, perché l'indirizzo non basta: un adattatore locale può mandare i testi a un servizio esterno. Un modello non elencato tra i locali risulta cloud, così un errore di configurazione avvisa in più e mai in meno. All'apertura la pagina sceglie un modello locale. Se non ce n'è nessuno, lo sceglie l'utente.
+**Destination.** The operator declares it, because the address is not enough: a local adapter can send the texts to an external service. A model not listed among the local ones is shown as cloud, so a configuration mistake warns too much and never too little. When it opens, the page chooses a local model. If there is none, the user chooses the model.
 
-## I tre passi
+## The three steps
 
-La pagina guida ogni domanda con tre chiamate: [ADR 0002](adr/0002-tre-passi-guidati-dalla-pagina.md).
+The page drives each question with three calls: [ADR 0002](adr/0002-three-steps-driven-by-the-page.md).
 
-| Passo | Cosa fa | Chiamate al modello | Limite per chiamata al modello | Limite del passo |
+| Step | What it does | Model calls | Limit per model call | Limit of the step |
 |---|---|---|---|---|
-| Cerca | Il modello scrive le ricerche, lo script sceglie le pagine | 1 o 2 | 90 s | 5 min |
-| Rispondi | Rilegge le pagine scelte, scrive risposta e focus | 1 | 270 s | 5 min |
-| Grafo | Chiede il sottografo a Inset, con il focus come seed | nessuna | – | 60 s |
+| Search | The model writes the searches, the script chooses the pages | 1 or 2 | 90 s | 5 min |
+| Answer | Reads the chosen pages again, writes the answer and the focus | 1 | 270 s | 5 min |
+| Graph | Asks Inset for the subgraph, with the focus as seeds | none | – | 60 s |
 
-I 30 secondi liberi in «rispondi» servono a rileggere le pagine. I 90 secondi non sono bastati al primissimo caricamento di `gemma4:12b`, subito dopo averlo scaricato; i successivi hanno richiesto circa 7 secondi. Il pin dell'utente usa quindi `search_timeout: 140`, che con due chiamate resta entro i 5 minuti.
+The 30 spare seconds in "answer" are for reading the pages again. The 90 seconds were not enough for the very first load of `gemma4:12b`, right after downloading it; the later ones took about 7 seconds. The maintainer's pin therefore uses `search_timeout: 140`, which with two calls stays within the 5 minutes.
 
-Il `call_timeout` vale per plugin e non per tool. I 60 secondi del grafo si ottengono quindi dal pin di Inset, che fa da tetto quando lo chiama Sextant.
+The `call_timeout` applies per plugin and not per tool. The 60 seconds of the graph therefore come from Inset's pin, which acts as a cap when Sextant calls it.
 
-La v1 ha solo il modo che la proposta chiamava `context`: il modello non riceve strumenti. Il modo `tools` si riapre se le risposte mancano pagine che la ricerca non trova.
+v1 has only the mode the proposal called `context`: the model receives no tools. The `tools` mode will be reconsidered if the answers miss pages that the search does not find.
 
-### Tool chiamabili dalla pagina
+### Tools callable from the page
 
-Tutti registrati `atlas=True` e `writes=False`.
+All registered with `atlas=True` and `writes=False`.
 
-| Tool | Riceve | Restituisce |
+| Tool | Receives | Returns |
 |---|---|---|
-| `models` | Backend | Modelli di quel backend, con destinazione. Mai le chiavi |
-| `search` | Conversazione (storia e domanda), modello | Id e titoli delle pagine scelte, ricerche fatte, giri, consumi |
-| `answer` | Conversazione, modello, id delle pagine | Risposta, focus con i motivi, origine del focus (`focus_source`), citazioni scartate, se è troncata, pagine lette, modello, consumi |
-| `graph` | Seed, profondità, hub espansi | Il risultato di `subgraph` |
+| `models` | Backend | Models of that backend, with their destination. Never the keys |
+| `search` | Conversation (history and question), model | Ids and titles of the chosen pages, searches made, rounds, usage |
+| `answer` | Conversation, model, ids of the pages | Answer, focus with the reasons, origin of the focus (`focus_source`), discarded citations, whether it is truncated, pages read, model, usage |
+| `graph` | Seeds, depth, expanded hubs | The result of `subgraph` |
 
-### Limiti per domanda
+### Limits per question
 
-- 24.000 caratteri di pagine, circa 10.000 token.
-- 4.000 token scritti per la risposta, ragionamento compreso.
-- Le ultime 6 coppie domanda-risposta come storia. La pagina toglie le più vecchie se il messaggio supera 64 KiB.
+- 24,000 characters of pages, about 10,000 tokens.
+- 4,000 tokens written for the answer, reasoning included.
+- The last 6 question-answer pairs as history. The page drops the oldest ones if the message exceeds 64 KiB.
 
 ## Focus
 
-Il modello lo scrive in un blocco dopo la risposta, una riga per pagina con il motivo: [ADR 0003](adr/0003-focus-in-un-blocco-finale.md).
+The model writes it in a block after the answer, one line per page with the reason: [ADR 0003](adr/0003-focus-in-a-final-block.md).
 
-| Il modello | `focus_source` | Sextant |
+| The model | `focus_source` | Sextant |
 |---|---|---|
-| Elenca nel blocco almeno una pagina che gli è stata data | `block` | Usa quelle pagine, con i motivi |
-| Cita una pagina inesistente, o che non gli è stata data | – | Non la conta come fonte e lo segnala: «Cited, but not among the pages the model read». Non dice che è inventata: può esistere, e il modello l'ha vista solo come link. Nel testo resta, ma non è un link |
-| Non scrive il blocco, o la risposta è troncata, ma cita pagine nel testo | `citations` | Usa quelle citazioni, senza motivo. Se la risposta è troncata, lo dice |
-| Scrive un blocco vuoto, o con la sola parola `none` | `empty` | «The KB does not say»: nessun grafo, e mostra le pagine lette |
-| Non scrive il blocco e non cita nulla | `none` | Mostra la risposta con l'avviso «The model did not say which pages it used, or whether the KB has the answer», nessun grafo |
+| Lists in the block at least one page it was given | `block` | Uses those pages, with the reasons |
+| Cites a page that does not exist, or that it was not given | – | Does not count it as a source and says so: "Cited, but not among the pages the model read". It does not say the page is invented: it may exist, and the model saw it only as a link. It stays in the text, but is not a link |
+| Does not write the block, or the answer is truncated, but cites pages in the text | `citations` | Uses those citations, without a reason. If the answer is truncated, it says so |
+| Writes an empty block, or one with only the word `none` | `empty` | "The KB does not say": no graph, and it shows the pages read |
+| Does not write the block and cites nothing | `none` | Shows the answer with the notice "The model did not say which pages it used, or whether the KB has the answer", no graph |
 
-Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o un elenco vuoto.
+The ids are checked before calling Inset, which rejects a seed that does not exist or an empty list.
 
-## Requisiti
+## Requirements
 
-1. **Focus scelto dal modello.** I risultati della ricerca non bastano: tra i candidati possono esserci pagine estranee alla domanda.
-2. **Citazioni.** Ogni affermazione rimanda a un concept. Se la KB non ha la risposta, Sextant lo dice e non inventa.
-3. **Sola lettura.** Il modello non vede strumenti. Il testo dei concept è trattato come dato, non come istruzione.
-4. **Destinazione visibile.** La pagina indica sempre se il modello scelto è locale o cloud. Il testo della KB va in cloud solo se l'utente sceglie un modello cloud.
-5. **Consumi visibili.** Ogni risposta mostra i token e le chiamate al modello.
-6. **Controllo a mano.** Dopo la risposta si possono fissare o togliere nodi e cambiare profondità, senza richiamare il modello. Un nodo fissato diventa un seed. Togliere un seed ricalcola il grafo; togliere un altro nodo lo nasconde soltanto, e si può rimettere. Il grafo parte a profondità 1.
-7. **Un grafo per risposta.** Cliccando una risposta precedente torna il suo grafo. I focus non si sommano.
+1. **Focus chosen by the model.** The search results are not enough: the candidates may include pages unrelated to the question.
+2. **Citations.** Every claim points to a concept. If the KB does not have the answer, Sextant says so and does not make one up.
+3. **Read-only.** The model sees no tools. The text of the concepts is treated as data, not as an instruction.
+4. **Visible destination.** The page always shows whether the chosen model is local or cloud. The KB's text goes to the cloud only if the user chooses a cloud model.
+5. **Visible usage.** Every answer shows the tokens and the model calls.
+6. **Manual control.** After the answer, nodes can be pinned or removed and the depth changed, without calling the model again. A pinned node becomes a seed. Removing a seed recomputes the graph; removing another node only hides it, and it can be put back. The graph starts at depth 1.
+7. **One graph per answer.** Clicking an earlier answer brings its graph back. Focuses do not add up.
 
-### Attesa
+### Waiting
 
-L'interfaccia è in inglese, come quella di Inset. Il modello risponde nella lingua della domanda.
+The interface is in English, like Inset's. The model answers in the language of the question.
 
-- Messaggi a rotazione, sempre veri e legati al passo:
-  - **Cerca:** «Searching the KB…», «Choosing the pages to read…»
-  - **Rispondi:** «Reading *titolo*…», «Answering with gemma4:12b, local…», «Other plugins are waiting for this to finish…»
-  - **Grafo:** «Drawing the graph around 2 pages…»
-- Passo, secondi trascorsi e destinazione restano fissi accanto ai messaggi.
-- Le pagine trovate compaiono appena finisce «cerca».
-- La risposta compare tutta insieme, senza un finto effetto di scrittura.
-- Il grafo già disegnato resta usabile. Le azioni che chiamano il server aspettano la fine del passo.
-- **«Stop waiting»** libera la pagina e dice che il modello continua. Per fermarlo davvero bisogna uscire dalla pagina, e la conversazione si perde. Vedi [Modifiche al core](#modifiche-al-core).
+- Rotating messages, always true and tied to the step:
+  - **Search:** "Searching the KB…", "Choosing the pages to read…"
+  - **Answer:** "Reading *title*…", "Answering with gemma4:12b, local…", "Other plugins are waiting for this to finish…"
+  - **Graph:** "Drawing the graph around 2 pages…"
+- The step, the seconds elapsed and the destination stay fixed next to the messages.
+- The pages found appear as soon as "search" finishes.
+- The answer appears all at once, without a fake typing effect.
+- The graph already drawn stays usable. The actions that call the server wait for the step to finish.
+- **"Stop waiting"** frees the page and says that the model carries on. To really stop it you have to leave the page, and the conversation is lost. See [Changes to the core](#changes-to-the-core).
 
-### Errori
+### Errors
 
-- Una frase semplice con il passo fallito, il messaggio originale apribile e «Retry» solo per quel passo. Se nel frattempo l'utente ha scelto un altro modello, il pulsante lo nomina con la destinazione. La domanda e i risultati già ottenuti restano.
-- Nessun tentativo automatico, e mai un passaggio da locale a cloud da solo.
-- Ollama spento non blocca il cloud. In astrolabe l'elenco dei modelli fallisce tutto insieme, quindi la pagina lo chiede per ogni backend, con una chiamata separata.
+- A simple sentence with the step that failed, the original message that can be opened, and "Retry" for that step only. If the user has chosen another model in the meantime, the button names it with its destination. The question and the results already obtained stay.
+- No automatic retry, and never a switch from local to cloud by itself.
+- Ollama being off does not block the cloud. In astrolabe the list of models fails as a whole, so the page asks for it backend by backend, with a separate call each.
 
-## Vincoli accettati nella v1
+## Constraints accepted in v1
 
-- **Niente streaming né annullamento.** Richiedono una modifica al core.
-- **Una domanda alla volta** per tutta l'istanza. Durante un passo gli altri plugin aspettano, e oltre il loro `call_timeout` falliscono con `busy`.
-- **Nessun limite di spesa giornaliero.** Un plugin in sola lettura non ha dove tenere un contatore. Il tetto si imposta presso il provider: 5 $ al mese ciascuno, con chiavi dedicate ad astrolabe. Vale quindi per tutti i plugin che lo usano.
-- **Chiavi per istanza**, lette da astrolabe nell'ambiente di Meridian.
-- **La conversazione si perde** cambiando KB o uscendo dalla pagina.
-- **Niente abbonamenti nella v1.** Si usano API.
+- **No streaming and no cancellation.** They require a change to the core.
+- **One question at a time** for the whole instance. During a step the other plugins wait, and beyond their `call_timeout` they fail with `busy`.
+- **No daily spending limit.** A read-only plugin has nowhere to keep a counter. The cap is set with the provider: $5 a month each, with keys dedicated to astrolabe. It therefore applies to all the plugins that use it.
+- **Keys per instance**, read by astrolabe from Meridian's environment.
+- **The conversation is lost** when changing KB or leaving the page.
+- **No subscriptions in v1.** APIs are used.
 
-Per la scala dei costi: una domanda con 10.000 token letti e 1.000 scritti costa circa 0,03 $ con Claude Sonnet 5.6 e 0,0015 $ con Haiku 5.5, ragionamento escluso (stima dai [prezzi](https://platform.claude.com/docs/en/about-claude/pricing) del 2026-12-23).
+For a sense of the costs: a question with 10,000 tokens read and 1,000 written costs about $0.03 with Claude Sonnet 5.6 and $0.0015 with Haiku 5.5, reasoning excluded (estimated from the [prices](https://platform.claude.com/docs/en/about-claude/pricing) of 2026-12-23).
 
-**Verifica** su Cartographer 0.33.0:
+**Verified** on Cartographer 0.33.0:
 
-- Un tool restituisce al massimo 1 MiB; un messaggio della pagina pesa al massimo 64 KiB.
-- `plugins.call` funziona solo se la dipendenza è fissata sulla stessa KB. Al massimo 4 chiamate annidate e 50 in tutto per chiamata della pagina. Sextant ne annida 1.
-- Starlark non ha `try`: un errore del modello fa fallire tutta la chiamata.
-- L'attesa del posto unico per gli script consuma il `call_timeout`.
-- Ogni `http.request` verso un modello deve passare `timeout`: senza, si interrompe dopo 30 secondi. Il `call_timeout` del pin è al massimo 5 minuti.
+- A tool returns at most 1 MiB; a message from the page weighs at most 64 KiB.
+- `plugins.call` works only if the dependency is pinned on the same KB. At most 4 nested calls and 50 in total per call from the page. Sextant nests 1.
+- Starlark has no `try`: an error from the model makes the whole call fail.
+- Waiting for the only slot for scripts uses up the `call_timeout`.
+- Every `http.request` to a model must pass `timeout`: without it, it is interrupted after 30 seconds. The pin's `call_timeout` is at most 5 minutes.
 
-Misure del 2026-12-23, su un Meridian 0.33.0 isolato e un finto modello lento:
+Measurements of 2026-12-23, on an isolated Meridian 0.33.0 and a slow fake model:
 
-| Risposta dopo | `timeout` | `call_timeout` | Esito |
+| Response after | `timeout` | `call_timeout` | Outcome |
 |---|---|---|---|
-| 40 s | assente | 5m | Interrotta a 30 s |
-| 20 s | 10 | 5m | Interrotta a 10 s |
-| 45 s | 120 | 5m | Riuscita |
-| 130 s | 280 | 5m | Riuscita |
-| 40 s | 120 | 20s | Interrotta a 20 s |
+| 40 s | absent | 5m | Interrupted at 30 s |
+| 20 s | 10 | 5m | Interrupted at 10 s |
+| 45 s | 120 | 5m | Succeeded |
+| 130 s | 280 | 5m | Succeeded |
+| 40 s | 120 | 20s | Interrupted at 20 s |
 
-Una risposta dopo 260 secondi, con `timeout` 270 e `call_timeout` 5m, è riuscita su 0.33.1.
+A response after 260 seconds, with `timeout` 270 and `call_timeout` 5m, succeeded on 0.33.1.
 
-## Modifiche al core
+## Changes to the core
 
-Da proporre su [BeppeTemp/cartographer](https://github.com/BeppeTemp/cartographer), in due issue separate. La v1 non le aspetta.
+To be proposed on [BeppeTemp/cartographer](https://github.com/BeppeTemp/cartographer), in two separate issues. v1 does not wait for them.
 
-| Modifica | Cosa c'è già in 0.33.0 | Cosa manca | Effetto in Sextant |
+| Change | What 0.33.0 already has | What is missing | Effect in Sextant |
 |---|---|---|---|
-| Annullare una chiamata dalla pagina | Dalla lettura del codice, se il browser chiude la richiesta l'interruzione arriva fino alla connessione con il modello. Non provato | Un messaggio di annullamento sulla porta della pagina, in `pluginRelay.ts` | «Stop waiting» diventa «Stop» |
-| Streaming | Niente | `http.request` a pezzi, risultato a pezzi dal server, più messaggi verso la pagina | Il testo scorre mentre arriva, e il blocco del focus si trattiene |
+| Cancelling a call from the page | From reading the code, if the browser closes the request the interruption reaches the connection with the model. Not tried | A cancellation message on the page's port, in `pluginRelay.ts` | "Stop waiting" becomes "Stop" |
+| Streaming | Nothing | `http.request` in chunks, the result in chunks from the server, more messages to the page | The text flows as it arrives, and the focus block is held back |
 
-## Repository e installazione
+## Repository and installation
 
-Il plugin sta in `plugin/` e non alla radice, perché Cartographer include nel digest anche i file che non riconosce: con il plugin alla radice, ogni modifica alla documentazione obbligherebbe a riapprovarlo. In cambio si installa dalla cartella clonata e non da un URL git, che vuole il manifest alla radice.
+The plugin is in `plugin/` and not at the root, because Cartographer also includes in the digest the files it does not recognise: with the plugin at the root, every change to the documentation would require approving it again. In exchange, it is installed from the cloned folder and not from a git URL, which wants the manifest at the root.
 
 ```yaml
-plugins_dir: <cartella assoluta>
+plugins_dir: <absolute path>
 plugins:
   sextant:
     digest: <digest>
-    kbs: [cartographer-kb]
+    kbs: [<your-kb>]
     atlas_page: true
     call_timeout: 5m
   inset:
     digest: <digest>
-    kbs: [cartographer-kb]
+    kbs: [<your-kb>]
     atlas_page: true
     call_timeout: 60s
   astrolabe:
     digest: <digest>
-    kbs: [cartographer-kb]
+    kbs: [<your-kb>]
     call_timeout: 5m
     allow_private_hosts: [ollama.internal]
-    allow_insecure_http: true          # Ollama non usa https
+    allow_insecure_http: true          # Ollama does not use https
     settings:
       models: "gemma4:12b"
       default_model: "gemma4:12b"
 ```
 
-I tre plugin vanno fissati sulla stessa KB. Per Claude e Gemini si aggiungono al pin di astrolabe:
+The three plugins must be pinned on the same KB. For Claude and Gemini, add to astrolabe's pin:
 
 ```yaml
     allow_hosts: [api.anthropic.com, generativelanguage.googleapis.com]
     settings:
-      local_models: "gemma4:12b"         # ogni altro modello risulta cloud
+      local_models: "gemma4:12b"         # every other model is shown as cloud
       anthropic_models: "claude-sonnet-5-6,claude-haiku-5-5"
-      completions_models: "<modello Gemini>"
+      completions_models: "<Gemini model>"
 ```
 
-Le chiavi stanno nell'ambiente di Meridian: `ASTROLABE_ANTHROPIC_API_KEY` contiene la chiave, `ASTROLABE_COMPLETIONS_AUTHORIZATION` l'intero header, `Bearer <chiave>`.
+The keys are in Meridian's environment: `ASTROLABE_ANTHROPIC_API_KEY` contains the key, `ASTROLABE_COMPLETIONS_AUTHORIZATION` the whole header, `Bearer <key>`.
 
-`cartographer plugin vendor plugin --to <plugins_dir>` copia il plugin e stampa il digest. Ogni aggiornamento cambia il digest e richiede il riavvio di Meridian. Il codice che disegna il grafo nasce in Inset e viene copiato qui, perché ogni pagina carica soltanto i propri file.
+`cartographer plugin vendor plugin --to <plugins_dir>` copies the plugin and prints the digest. Every update changes the digest and requires restarting Meridian. The code that draws the graph originates in Inset and is copied here, because each page loads only its own files.
 
-## Criteri di accettazione
+## Acceptance criteria
 
-1. `cartographer plugin validate plugin` passa.
-2. Sulla domanda «come funziona il throttling del login?», il focus contiene `wedding/decision-locmem-throttle` e `wedding/access-model`, e nessuna pagina di risparmione.
-3. Dichiara di non sapere quando la KB non contiene la risposta.
-4. Mentre Sextant aspetta il modello, il grafo già disegnato resta usabile e la pagina avvisa che gli altri plugin sono in attesa.
-5. Risponde con un modello locale, con Claude e con Gemini, e si passa dall'uno all'altro senza riavviare.
-6. Se Inset fallisce la risposta resta, e «Retry» ripete solo il grafo.
-7. Con Ollama spento si può scegliere un modello cloud, e non succede mai da solo.
-8. Ogni riga della tabella in [Focus](#focus) si comporta come descritto, con un modello finto.
+Criterion 2 uses the maintainer's own KB.
 
-La domanda sui tavoli del wedding diventa un test valido quando esisterà un concept dedicato.
+1. `cartographer plugin validate plugin` passes.
+2. On the question "come funziona il throttling del login?" ("how does the login throttling work?"), the focus contains `wedding/decision-locmem-throttle` and `wedding/access-model`, and no page from the KB's `risparmione` map.
+3. It says it does not know when the KB does not contain the answer.
+4. While Sextant waits for the model, the graph already drawn stays usable and the page warns that the other plugins are waiting.
+5. It answers with a local model, with Claude and with Gemini, and you can switch between them without restarting.
+6. If Inset fails the answer stays, and "Retry" repeats only the graph.
+7. With Ollama off a cloud model can be chosen, and it never happens by itself.
+8. Every row of the table in [Focus](#focus) behaves as described, with a fake model.
 
-## Da verificare durante lo sviluppo
+The question about the wedding tables becomes a valid test once a dedicated concept exists.
 
-Provato il 2026-12-23 su un Meridian 0.33.1 isolato, con un modello finto:
+## To verify during development
 
-- `subgraph` chiamato da un altro plugin funziona.
-- Una risposta del modello da 260 secondi arriva fino alla porta che la pagina usa nell'Atlas. La chiamata è partita da uno script: resta da provare la stessa attesa nel browser.
+Tried on 2026-12-23 on an isolated Meridian 0.33.1, with a fake model:
 
-Provato lo stesso giorno con `gemma4:12b` su una scheda da 16 GB e la KB vera:
+- `subgraph` called from another plugin works.
+- A model response of 260 seconds reaches the port the page uses in the Atlas. The call was made from a script: the same wait is still to be tried in the browser.
 
-- Una domanda richiede da 3 a 6 secondi con il modello in memoria, circa 14 se va caricato.
-- Il blocco del focus quasi sempre c'è. Le poche volte che manca valgono le citazioni nel testo.
-- Con la prima versione del prompt, le domande senza risposta sbagliavano spesso: blocco mancante, pagine elencate lo stesso, segnaposto copiato come motivo. Con il prompt attuale, 31 risposte su 31 hanno dato `empty`, anche a metà conversazione.
-- I motivi seguono quasi sempre la lingua della risposta: una volta sono usciti in francese. In una conversazione in italiano risponde in italiano anche a una domanda in inglese. Ripetere la regola accanto alla domanda non cambia nulla.
+Tried on the same day with `gemma4:12b` on a 16 GB card and the real KB:
 
-Restano da provare:
+- A question takes from 3 to 6 seconds with the model in memory, about 14 if it has to be loaded.
+- The focus block is almost always there. The few times it is missing, the citations in the text are used.
+- With the first version of the prompt, the questions without an answer often went wrong: missing block, pages listed anyway, placeholder copied as the reason. With the current prompt, 31 answers out of 31 gave `empty`, even in the middle of a conversation.
+- The reasons almost always follow the language of the answer: once they came out in French. In a conversation in Italian it answers in Italian even to a question in English. Repeating the rule next to the question changes nothing.
 
-- Se il `num_ctx` predefinito (16.384) basta con una storia lunga.
-- Quanto impiega il primo caricamento dopo un riavvio del computer.
-- Se l'endpoint di Gemini accetta `max_tokens` e `response_format`: la sua documentazione non lo dice.
-- Se uscire dalla pagina chiude davvero la connessione con il modello.
+Still to be tried:
 
-## Stato
+- Whether the default `num_ctx` (16,384) is enough with a long history.
+- How long the first load takes after restarting the computer.
+- Whether Gemini's endpoint accepts `max_tokens` and `response_format`: its documentation does not say.
+- Whether leaving the page really closes the connection with the model.
 
-La versione 0.1.0 è scritta e supera `plugin validate`. Astrolabe 0.4.0, la dipendenza che mancava, è sul `main` del suo repository. Il plugin è installato sul Meridian dell'utente dal 2026-12-23.
+## Status
 
-| Criterio | Stato |
+Version 0.1.0 is written and passes `plugin validate`. Astrolabe 0.4.0, the dependency that was missing, is on the `main` of its repository. The plugin has been installed on the maintainer's Meridian since 2026-12-23.
+
+| Criterion | Status |
 |---|---|
-| 1, 4, 6, 7, 8 | Soddisfatti con il modello finto |
-| 2, 3 | Soddisfatti con `gemma4:12b` sulla KB vera |
-| 5 | Soddisfatto in locale. Claude, Gemini e il passaggio tra i tre funzionano con il modello finto; mancano i provider veri |
+| 1, 4, 6, 7, 8 | Met with the fake model |
+| 2, 3 | Met with `gemma4:12b` on the real KB |
+| 5 | Met locally. Claude, Gemini and switching between the three work with the fake model; the real providers are still to be tried |

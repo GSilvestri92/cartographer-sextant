@@ -20,15 +20,15 @@ const SOURCES = {
   sextant: "cartographer-sextant/plugin",
 };
 const PAGES = {
-  "auth/throttle": ["Throttle del login", "Decision", "Dopo 5 tentativi falliti il login si ferma per 15 minuti. Vedi [[auth/access]]."],
-  "auth/access": ["Modello di accesso", "Concept", "Ogni ospite accede al login con un codice. Vedi [[auth/throttle]] e [[auth/codes]]."],
-  "auth/codes": ["Codici degli ospiti", "Concept", "I codici si stampano sugli inviti. Vedi [[auth/access]]."],
-  "budget/plan": ["Piano di spesa", "Concept", "Il budget si rivede ogni mese."],
+  "auth/throttle": ["Login throttle", "Decision", "After 5 failed attempts the login stops for 15 minutes. See [[auth/access]]."],
+  "auth/access": ["Access model", "Concept", "Every guest gets through the login with a code. See [[auth/throttle]] and [[auth/codes]]."],
+  "auth/codes": ["Guest codes", "Concept", "The codes are printed on the invitations. See [[auth/access]]."],
+  "budget/plan": ["Spending plan", "Concept", "The budget is reviewed every month."],
 };
 
 export async function start({ port = 8743, modelPort = 8744, demo = false } = {}) {
   const script = demo && JSON.parse(readFileSync(new URL("./demo.json", import.meta.url), "utf8"));
-  const kb = demo ? "bookshop" : "prova";
+  const kb = demo ? "bookshop" : "test";
   const pages = demo ? Object.fromEntries(script.pages.map((p) => [p.id, [p.title, p.type, p.body]])) : PAGES;
   const dir = mkdtempSync(join(tmpdir(), "sextant-dev-"));
   const run = (...args) => execFileSync("cartographer", args, { encoding: "utf8" });
@@ -75,11 +75,11 @@ plugins:
       anthropic_base_url: ${model}/claude
       anthropic_models: "claude-haiku-5-5"
       completions_base_url: ${model}/gemini
-      completions_models: "gemini-prova"
+      completions_models: "gemini-test"
 `);
 
   const fake = await startModel(modelPort, script?.answers);
-  const env = { ...process.env, ASTROLABE_ANTHROPIC_API_KEY: "prova", ASTROLABE_COMPLETIONS_AUTHORIZATION: "Bearer prova" };
+  const env = { ...process.env, ASTROLABE_ANTHROPIC_API_KEY: "test", ASTROLABE_COMPLETIONS_AUTHORIZATION: "Bearer test" };
   const meridian = spawn("cartographer", ["serve", "--config", config, "--update-check=false"], { env, stdio: ["ignore", "pipe", "pipe"] });
   let log = "";
   for (const stream of [meridian.stdout, meridian.stderr]) stream.on("data", (d) => (log += d));
