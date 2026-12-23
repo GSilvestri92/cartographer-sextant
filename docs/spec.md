@@ -75,7 +75,7 @@ Gli stessi due provider del Surveyor, con gli stessi nomi di campo.
 
 Gemini passa dal provider `openai`, con `base_url` `https://generativelanguage.googleapis.com/v1beta/openai` e chiave in `GEMINI_API_KEY`.
 
-I due nomi locali servono perché Cartographer rifiuta `localhost` e gli indirizzi IP nei permessi di un plugin. Se il PC non risolve già `model.localhost`, basta una riga nel file hosts.
+I due nomi locali servono perché Cartographer rifiuta `localhost` e gli indirizzi IP nei permessi di un plugin. Se il PC non risolve già `model.localhost`, basta una riga nel file hosts. **Verifica:** il 2026-12-23 il PC di sviluppo non lo risolve, quindi la riga serve.
 
 I modelli si dichiarano come **profili**, e la pagina mostra un selettore per cambiarli a ogni domanda:
 
@@ -123,6 +123,19 @@ Sextant scarta poi dal `focus` gli id che non esistono e chiede il sottografo a 
 - `ask` restituisce al massimo 1 MiB; un messaggio della pagina pesa al massimo 64 KiB, quindi la storia lunga va tagliata.
 - `plugins.call` funziona solo se la dipendenza è fissata sulla stessa KB. Al massimo 4 chiamate annidate e 50 in tutto per domanda.
 - Starlark non ha `try`: un errore del modello fa fallire tutta la chiamata.
+- Ogni `http.request` verso un modello deve passare `timeout`: senza, si interrompe dopo 30 secondi. La durata massima della domanda è il `call_timeout` del pin.
+
+Misure del 2026-12-23, su un Meridian 0.33.0 isolato e un finto modello lento:
+
+| Risposta dopo | `timeout` | `call_timeout` | Esito |
+|---|---|---|---|
+| 40 s | assente | 5m | Interrotta a 30 s |
+| 20 s | 10 | 5m | Interrotta a 10 s |
+| 45 s | 120 | 5m | Riuscita |
+| 130 s | 280 | 5m | Riuscita |
+| 40 s | 120 | 20s | Interrotta a 20 s |
+
+La documentazione di Cartographer indica invece 30 secondi come massimo per richiesta. Oltre i 130 secondi non è stato provato.
 
 ## Repository e installazione
 
@@ -166,6 +179,5 @@ Secondo la proposta, un prototipo minimo supera `plugin validate`, ottiene il so
    - **b.** Si contribuisce a chatllm aggiungendo `focus` e grafo, senza un plugin Sextant.
    - **c.** Sextant autonomo, come nella proposta: massimo controllo, ma riscrive ciò che esiste.
 2. **Il criterio 4 resta?** La proposta dice una chiamata alla volta *per plugin*. La documentazione dice una alla volta *per processo*, per tutti i plugin insieme: durante una risposta Inset aspetta o fallisce con `busy`. Il criterio va tolto, o serve una modifica al core.
-3. **Quanto può durare una richiesta al modello?** La pagina sugli script indica un massimo di 30 secondi per singola `http.request`, mentre `call_timeout` arriva a 5 minuti e astrolabe usa 120 secondi. Va misurato con un endpoint lento: se i 30 secondi valgono anche sul server, i modelli locali lenti non sono utilizzabili.
-4. **Quale modello locale usare per primo, e con quale server?**
-5. **Qual è la spesa massima al giorno sui profili cloud?** La v1 limita solo la singola domanda.
+3. **Quale modello locale usare per primo, e con quale server?**
+4. **Qual è la spesa massima al giorno sui profili cloud?** La v1 limita solo la singola domanda.
