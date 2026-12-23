@@ -1,4 +1,4 @@
-// Starts a Meridian of its own, with a small KB, the four plugins and the fake model.
+// Starts a Meridian of its own, with a small KB, the three plugins and the fake model.
 // Everything lives in a temporary folder: the real server, its config and its KBs are not touched.
 //
 //   node dev/server.mjs     then open the printed address, page "Sextant"
@@ -16,7 +16,6 @@ const repos = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const HOST = process.env.SEXTANT_DEV_HOST || "kubernetes.docker.internal";
 const SOURCES = {
   astrolabe: "cartographer-astrolabe",
-  "cartographer-chatllm": "cartographer-chatllm",
   inset: "cartographer-inset/plugin",
   sextant: "cartographer-sextant/plugin",
 };
@@ -62,7 +61,6 @@ export async function start({ port = 8743, modelPort = 8744, demo = false } = {}
   writeFileSync(config, `${head}plugins_dir: ${JSON.stringify(store)}
 plugins:
   sextant: {digest: ${pins.sextant}, kbs: [${kb}], atlas_page: true, call_timeout: 5m}
-  cartographer-chatllm: {digest: ${pins["cartographer-chatllm"]}, kbs: [${kb}], atlas_page: true, call_timeout: 5m}
   inset: {digest: ${pins.inset}, kbs: [${kb}], call_timeout: 60s}
   astrolabe:
     digest: ${pins.astrolabe}
