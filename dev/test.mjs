@@ -123,11 +123,14 @@ test("answer: cut before or inside the block", async () => {
   assert.equal(inside.answer, "Il limite è 5.");
 });
 
-test("answer: an empty block means the KB does not say it", async () => {
-  const out = await answer("vuota");
-  assert.equal(out.focus_source, "empty");
-  assert.deepEqual(out.focus, []);
-  assert.deepEqual(ids(out.pages), PAGES);
+test("answer: an empty block, or \"none\", means the KB does not say it", async () => {
+  for (const block of ["vuota", "nessuna"]) {
+    const out = await answer(block);
+    assert.equal(out.focus_source, "empty");
+    assert.deepEqual(out.focus, []);
+    assert.deepEqual(ids(out.pages), PAGES);
+    assert.doesNotMatch(out.answer, /```/);
+  }
 });
 
 test("answer: no block and no citation is an answer without sources", async () => {

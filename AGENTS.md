@@ -2,7 +2,7 @@
 
 Plugin Cartographer che risponde a una domanda leggendo la KB, cita i concept usati e ne mostra il sottografo.
 
-Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora installata. Vedi «Stato» in `docs/spec.md`.
+Stato: la versione 0.1.0 è installata sul Meridian dell'utente e provata con `gemma4:12b`. Claude e Gemini sono provati solo con un modello finto. Vedi «Stato» in `docs/spec.md`.
 
 ## Prima di lavorare
 

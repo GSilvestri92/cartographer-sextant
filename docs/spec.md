@@ -68,7 +68,7 @@ I timeout devono stare sotto il `call_timeout` del pin, che copre l'intero passo
 - **Claude** non passa dallo strato compatibile con OpenAI, che [Anthropic consiglia solo per prove e confronti](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
 - **OpenAI** funziona già con il backend `responses` di astrolabe, ma non è tra i criteri della v1. llama.cpp e LM Studio potranno usare il backend chat completions, senza garanzie nella v1.
 - **Gemini** richiede un progetto con fatturazione attiva: [i termini](https://ai.google.dev/gemini-api/terms) escludono l'uso dei testi per migliorare i prodotti solo nei servizi a pagamento.
-- `ollama.internal` va associato a `127.0.0.1` nel file hosts. **Verifica:** il 2026-12-23 la riga manca, e Ollama non risponde sulla porta 11434.
+- `ollama.internal` va associato a `127.0.0.1` nel file hosts. Sul computer dell'utente la riga c'è dal 2026-12-23.
 
 **Destinazione.** La dichiara l'operatore, perché l'indirizzo non basta: un adattatore locale può mandare i testi a un servizio esterno. Un modello non elencato tra i locali risulta cloud, così un errore di configurazione avvisa in più e mai in meno. All'apertura la pagina sceglie un modello locale. Se non ce n'è nessuno, lo sceglie l'utente.
 
@@ -82,7 +82,7 @@ La pagina guida ogni domanda con tre chiamate: [ADR 0002](adr/0002-tre-passi-gui
 | Rispondi | Rilegge le pagine scelte, scrive risposta e focus | 1 | 270 s | 5 min |
 | Grafo | Chiede il sottografo a Inset, con il focus come seed | nessuna | – | 60 s |
 
-I 90 secondi lasciano margine al caricamento del modello in Ollama. I 30 secondi liberi in «rispondi» servono a rileggere le pagine. Sono valori ragionati e modificabili, non misurati.
+I 30 secondi liberi in «rispondi» servono a rileggere le pagine. I 90 secondi non sono bastati al primissimo caricamento di `gemma4:12b`, subito dopo averlo scaricato; i successivi hanno richiesto circa 7 secondi. Il pin dell'utente usa quindi `search_timeout: 140`, che con due chiamate resta entro i 5 minuti.
 
 Il `call_timeout` vale per plugin e non per tool. I 60 secondi del grafo si ottengono quindi dal pin di Inset, che fa da tetto quando lo chiama Sextant.
 
@@ -112,10 +112,10 @@ Il modello lo scrive in un blocco dopo la risposta, una riga per pagina con il m
 | Il modello | `focus_source` | Sextant |
 |---|---|---|
 | Elenca nel blocco almeno una pagina che gli è stata data | `block` | Usa quelle pagine, con i motivi |
-| Cita una pagina inesistente, o che non gli è stata data | – | La scarta e lo segnala: «1 discarded citation». Nel testo resta, ma non è un link |
+| Cita una pagina inesistente, o che non gli è stata data | – | Non la conta come fonte e lo segnala: «Cited, but not among the pages the model read». Non dice che è inventata: può esistere, e il modello l'ha vista solo come link. Nel testo resta, ma non è un link |
 | Non scrive il blocco, o la risposta è troncata, ma cita pagine nel testo | `citations` | Usa quelle citazioni, senza motivo. Se la risposta è troncata, lo dice |
-| Scrive un blocco vuoto | `empty` | «The KB does not say»: nessun grafo, e mostra le pagine lette |
-| Non scrive il blocco e non cita nulla | `none` | Mostra la risposta con l'avviso «Answer without sources», nessun grafo |
+| Scrive un blocco vuoto, o con la sola parola `none` | `empty` | «The KB does not say»: nessun grafo, e mostra le pagine lette |
+| Non scrive il blocco e non cita nulla | `none` | Mostra la risposta con l'avviso «The model did not say which pages it used, or whether the KB has the answer», nessun grafo |
 
 Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o un elenco vuoto.
 
@@ -251,19 +251,26 @@ Provato il 2026-12-23 su un Meridian 0.33.1 isolato, con un modello finto:
 - `subgraph` chiamato da un altro plugin funziona.
 - Una risposta del modello da 260 secondi arriva fino alla porta che la pagina usa nell'Atlas. La chiamata è partita da uno script: resta da provare la stessa attesa nel browser.
 
-Restano da provare, con i modelli veri:
+Provato lo stesso giorno con `gemma4:12b` su una scheda da 16 GB e la KB vera:
 
-- Quanto impiega `gemma4:12b` in ogni passo, primo caricamento compreso, e se scrive bene il blocco del focus.
-- Se il `num_ctx` predefinito (16.384) basta per pagine, storia e risposta insieme.
+- Una domanda richiede da 3 a 6 secondi con il modello in memoria, circa 14 se va caricato.
+- Il blocco del focus quasi sempre c'è. Le poche volte che manca valgono le citazioni nel testo.
+- Con la prima versione del prompt, le domande senza risposta sbagliavano spesso: blocco mancante, pagine elencate lo stesso, segnaposto copiato come motivo. Con il prompt attuale, 31 risposte su 31 hanno dato `empty`, anche a metà conversazione.
+- I motivi seguono quasi sempre la lingua della risposta: una volta sono usciti in francese. In una conversazione in italiano risponde in italiano anche a una domanda in inglese. Ripetere la regola accanto alla domanda non cambia nulla.
+
+Restano da provare:
+
+- Se il `num_ctx` predefinito (16.384) basta con una storia lunga.
+- Quanto impiega il primo caricamento dopo un riavvio del computer.
 - Se l'endpoint di Gemini accetta `max_tokens` e `response_format`: la sua documentazione non lo dice.
 - Se uscire dalla pagina chiude davvero la connessione con il modello.
 
 ## Stato
 
-La versione 0.1.0 è scritta e supera `plugin validate`. Astrolabe 0.4.0, la dipendenza che mancava, è sul `main` del suo repository. Il plugin non è ancora installato sul Meridian vero.
+La versione 0.1.0 è scritta e supera `plugin validate`. Astrolabe 0.4.0, la dipendenza che mancava, è sul `main` del suo repository. Il plugin è installato sul Meridian dell'utente dal 2026-12-23.
 
 | Criterio | Stato |
 |---|---|
 | 1, 4, 6, 7, 8 | Soddisfatti con il modello finto |
-| 2, 3 | Da provare: servono la KB vera e un modello vero |
-| 5 | Il passaggio tra i tre backend funziona con il modello finto. Mancano i provider veri |
+| 2, 3 | Soddisfatti con `gemma4:12b` sulla KB vera |
+| 5 | Soddisfatto in locale. Claude, Gemini e il passaggio tra i tre funzionano con il modello finto; mancano i provider veri |

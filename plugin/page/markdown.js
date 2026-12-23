@@ -26,7 +26,7 @@ const renderMarkdown = (text, titleOf, onLink) => {
         const link = make(title ? "button" : "span", parent);
         link.className = title ? "link" : "discarded";
         link.textContent = m[4] || title || id;
-        link.title = title ? id : "Discarded citation: the model did not read this page";
+        link.title = title ? id : "Not a source: the model did not read this page";
         if (title) link.addEventListener("click", () => onLink(id));
       } else {
         // The sandbox opens no page: show where the link goes.
