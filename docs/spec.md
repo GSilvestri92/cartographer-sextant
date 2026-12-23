@@ -1,6 +1,6 @@
 # Specifica di Sextant
 
-Fonte: [proposta di requisito](https://claude.ai/artifact/9ByRPAXPsr88goqcyyA1bZ#0c2df610-74ea), letta il 2026-12-23. Le parti segnate **Verifica** vengono dai controlli fatti lo stesso giorno su documentazione e sorgente di Cartographer 0.33.0, la versione installata, e sul codice di astrolabe 0.3.0, chatllm 0.2.0 e Inset 0.1.0.
+Fonte: [proposta di requisito](https://claude.ai/artifact/9ByRPAXPsr88goqcyyA1bZ#0c2df610-74ea), letta il 2026-12-23. Le parti segnate **Verifica** vengono dai controlli fatti lo stesso giorno su documentazione e sorgente di Cartographer 0.33.0, la versione installata, e sul codice di astrolabe 0.3.0, chatllm 0.2.0 e Inset 0.1.0. Astrolabe 0.4.0 contiene le modifiche che servivano.
 
 Sextant risponde a una domanda leggendo la KB, cita i concept usati e ne disegna il sottografo. Il sestante fa il punto: da una domanda ricava dove sei sulla carta.
 
@@ -8,30 +8,15 @@ I termini sono definiti in [GLOSSARY.md](../GLOSSARY.md), le decisioni in [adr/]
 
 ## Come si divide il lavoro
 
-Sextant unisce plugin esistenti e non ha un proprio ciclo di ricerca: [ADR 0001](adr/0001-ogni-plugin-il-suo-strato.md).
+Sextant cerca nella KB e risponde; per i modelli e per il grafo usa altri due plugin: [ADR 0004](adr/0004-ricerca-e-risposta-in-sextant.md).
 
-| Plugin | Ruolo | Cosa va aggiunto per la v1 |
-|---|---|---|
-| [astrolabe](https://github.com/elmassao/cartographer-astrolabe) | Parla con i modelli | Vedi sotto |
-| [chatllm](https://github.com/elmassao/cartographer-chatllm) | Cerca nella KB e risponde | Vedi sotto |
-| [Inset](https://github.com/GSilvestri92/cartographer-inset) | Calcola il sottografo | Niente: esporta già `subgraph` ([contratto](https://github.com/GSilvestri92/cartographer-inset/blob/main/docs/adr/0002-contratto-di-subgraph.md)) |
-| Sextant | Pagina con risposta e grafo, controllo a mano dei nodi | Tutto |
+| Plugin | Ruolo |
+|---|---|
+| [astrolabe](https://github.com/elmassao/cartographer-astrolabe) | Parla con i modelli. Dalla 0.4.0 accetta timeout e tetto ai token per ogni chiamata, riporta la destinazione di ogni modello e ha i backend per Claude e chat completions |
+| [Inset](https://github.com/GSilvestri92/cartographer-inset) | Calcola il sottografo con `subgraph` ([contratto](https://github.com/GSilvestri92/cartographer-inset/blob/main/docs/adr/0002-contratto-di-subgraph.md)) |
+| Sextant | Ricerca, risposta e focus; pagina con risposta e grafo, controllo a mano dei nodi |
 
-Siamo contributor di astrolabe e chatllm. Le modifiche entrano con una PR ciascuna, approvata dal proprietario `elmassao`. Durante lo sviluppo si installa il branch della PR dalla cartella clonata.
-
-**In astrolabe**, nell'ordine:
-
-1. Per ogni chiamata, un tetto ai token di output e un timeout. Oggi il timeout è uno per tutto il plugin, e il backend `responses` ignora `options`.
-2. Un'impostazione che elenca i modelli locali. `models` riporta la destinazione di ognuno.
-3. Un backend per Claude, con la Messages API nativa.
-4. Un backend chat completions, usato per Gemini.
-
-**In chatllm:**
-
-1. Una issue per concordare con il proprietario la forma del focus, che diventa un contratto.
-2. `ask` diviso in due export, cerca e rispondi. `ask` resta, con lo stesso comportamento.
-3. Il blocco finale con il focus.
-4. Timeout e tetto ai token passati ad astrolabe, come impostazioni.
+Il ciclo di ricerca e i prompt vengono da [chatllm](https://github.com/elmassao/cartographer-chatllm), deprecato dal suo proprietario. Siamo contributor di astrolabe: le modifiche entrano con una PR approvata dal proprietario `elmassao`.
 
 ## Manifest
 
@@ -42,18 +27,34 @@ version: 0.1.0
 display_name: Sextant
 description: Ask the KB; the answer cites its concepts and focuses the graph on them.
 cartographer: ">=0.33.0"
-depends:                          # minimums: the first releases with the changes above
+depends:
   astrolabe: ">=0.4.0 <1.0.0"
-  cartographer-chatllm: ">=0.3.0 <1.0.0"
   inset: ">=0.1.0 <1.0.0"
 components:
   server:
     sdk: {scripts: 1}
+    # Searches and reads the pages, as the caller. No net and no env: the models
+    # are reached through astrolabe, under its own permissions and pin.
+    permissions: {kb: read}
   atlas:
     sdk: {page: 1}
+# settings: vedi sotto
 ```
 
-Sextant non chiede alcun permesso, nemmeno `kb: read`: legge la KB solo attraverso chatllm e Inset, che usano i propri. Non ha impostazioni: modelli e chiavi si configurano in astrolabe, i limiti della ricerca in chatllm.
+Sextant chiede solo `kb: read`, per cercare e leggere le pagine come l'utente che fa la domanda. Modelli e chiavi si configurano in astrolabe.
+
+| Impostazione | Predefinito | Cosa limita |
+|---|---|---|
+| `max_rounds` | 2 | Giri di ricerca |
+| `search_limit` | 6 | Risultati letti da ogni ricerca |
+| `max_pages` | 6 | Pagine date al modello |
+| `max_context_chars` | 24.000 | Caratteri di pagine dati al modello |
+| `history_turns` | 6 | Coppie domanda-risposta mandate come storia |
+| `num_ctx` | 16.384 | Contesto chiesto a Ollama |
+| `search_timeout`, `search_max_tokens` | 90 s, 2.000 | Ogni chiamata al modello in «cerca» |
+| `answer_timeout`, `answer_max_tokens` | 270 s, 4.000 | La chiamata al modello in «rispondi» |
+
+I timeout devono stare sotto il `call_timeout` del pin, che copre l'intero passo.
 
 ## Modelli
 
@@ -89,13 +90,13 @@ La v1 ha solo il modo che la proposta chiamava `context`: il modello non riceve 
 
 ### Tool chiamabili dalla pagina
 
-Tutti registrati `atlas=True` e `writes=False`. I campi di `search` e `answer` sono quelli dei due export di chatllm, descritti nel suo `docs/how-it-works.md`: la forma va ancora concordata con il proprietario.
+Tutti registrati `atlas=True` e `writes=False`.
 
 | Tool | Riceve | Restituisce |
 |---|---|---|
 | `models` | Backend | Modelli di quel backend, con destinazione. Mai le chiavi |
-| `search` | Conversazione (storia e domanda), modello | Id e titoli delle pagine scelte, consumi |
-| `answer` | Conversazione, modello, id delle pagine | Risposta, focus con i motivi, citazioni scartate, se è troncata, consumi |
+| `search` | Conversazione (storia e domanda), modello | Id e titoli delle pagine scelte, ricerche fatte, giri, consumi |
+| `answer` | Conversazione, modello, id delle pagine | Risposta, focus con i motivi, origine del focus (`focus_source`), citazioni scartate, se è troncata, pagine lette, modello, consumi |
 | `graph` | Seed, profondità, hub espansi | Il risultato di `subgraph` |
 
 ### Limiti per domanda
@@ -108,12 +109,13 @@ Tutti registrati `atlas=True` e `writes=False`. I campi di `search` e `answer` s
 
 Il modello lo scrive in un blocco dopo la risposta, una riga per pagina con il motivo: [ADR 0003](adr/0003-focus-in-un-blocco-finale.md).
 
-| Il modello | Sextant |
-|---|---|
-| Cita una pagina inesistente, o che non gli è stata data | La scarta e lo segnala: «1 discarded citation». Nel testo resta, ma non è un link |
-| Non scrive il blocco, o la risposta è troncata, ma cita pagine nel testo | Usa quelle citazioni, senza motivo. Se la risposta è troncata, lo dice |
-| Scrive un blocco vuoto | «The KB does not say»: nessun grafo, e mostra le pagine lette |
-| Non scrive il blocco e non cita nulla | Mostra la risposta con l'avviso «Answer without sources», nessun grafo |
+| Il modello | `focus_source` | Sextant |
+|---|---|---|
+| Elenca nel blocco almeno una pagina che gli è stata data | `block` | Usa quelle pagine, con i motivi |
+| Cita una pagina inesistente, o che non gli è stata data | – | La scarta e lo segnala: «1 discarded citation». Nel testo resta, ma non è un link |
+| Non scrive il blocco, o la risposta è troncata, ma cita pagine nel testo | `citations` | Usa quelle citazioni, senza motivo. Se la risposta è troncata, lo dice |
+| Scrive un blocco vuoto | `empty` | «The KB does not say»: nessun grafo, e mostra le pagine lette |
+| Non scrive il blocco e non cita nulla | `none` | Mostra la risposta con l'avviso «Answer without sources», nessun grafo |
 
 Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o un elenco vuoto.
 
@@ -161,7 +163,7 @@ Per la scala dei costi: una domanda con 10.000 token letti e 1.000 scritti costa
 **Verifica** su Cartographer 0.33.0:
 
 - Un tool restituisce al massimo 1 MiB; un messaggio della pagina pesa al massimo 64 KiB.
-- `plugins.call` funziona solo se la dipendenza è fissata sulla stessa KB. Al massimo 4 chiamate annidate e 50 in tutto per chiamata della pagina. Sextant ne annida 2.
+- `plugins.call` funziona solo se la dipendenza è fissata sulla stessa KB. Al massimo 4 chiamate annidate e 50 in tutto per chiamata della pagina. Sextant ne annida 1.
 - Starlark non ha `try`: un errore del modello fa fallire tutta la chiamata.
 - L'attesa del posto unico per gli script consuma il `call_timeout`.
 - Ogni `http.request` verso un modello deve passare `timeout`: senza, si interrompe dopo 30 secondi. Il `call_timeout` del pin è al massimo 5 minuti.
@@ -199,10 +201,6 @@ plugins:
     kbs: [cartographer-kb]
     atlas_page: true
     call_timeout: 5m
-  cartographer-chatllm:
-    digest: <digest>
-    kbs: [cartographer-kb]
-    call_timeout: 5m
   inset:
     digest: <digest>
     kbs: [cartographer-kb]
@@ -219,7 +217,7 @@ plugins:
       default_model: "gemma4:12b"
 ```
 
-I quattro plugin vanno fissati sulla stessa KB. Per Claude e Gemini si aggiungono al pin di astrolabe:
+I tre plugin vanno fissati sulla stessa KB. Per Claude e Gemini si aggiungono al pin di astrolabe:
 
 ```yaml
     allow_hosts: [api.anthropic.com, generativelanguage.googleapis.com]
@@ -229,7 +227,7 @@ I quattro plugin vanno fissati sulla stessa KB. Per Claude e Gemini si aggiungon
       completions_models: "<modello Gemini>"
 ```
 
-Le chiavi stanno nell'ambiente di Meridian: `ASTROLABE_ANTHROPIC_API_KEY` contiene la chiave, `ASTROLABE_COMPLETIONS_AUTHORIZATION` l'intero header, `Bearer <chiave>`. Senza `atlas_page`, la pagina di chat di chatllm non compare nell'Atlas.
+Le chiavi stanno nell'ambiente di Meridian: `ASTROLABE_ANTHROPIC_API_KEY` contiene la chiave, `ASTROLABE_COMPLETIONS_AUTHORIZATION` l'intero header, `Bearer <chiave>`.
 
 `cartographer plugin vendor plugin --to <plugins_dir>` copia il plugin e stampa il digest. Ogni aggiornamento cambia il digest e richiede il riavvio di Meridian. Il codice che disegna il grafo nasce in Inset e viene copiato qui, perché ogni pagina carica soltanto i propri file.
 
@@ -256,13 +254,13 @@ Provato il 2026-12-23 su un Meridian 0.33.1 isolato, con un modello finto:
 Restano da provare, con i modelli veri:
 
 - Quanto impiega `gemma4:12b` in ogni passo, primo caricamento compreso, e se scrive bene il blocco del focus.
-- Se il `num_ctx` predefinito di chatllm (16.384) basta per pagine, storia e risposta insieme.
+- Se il `num_ctx` predefinito (16.384) basta per pagine, storia e risposta insieme.
 - Se l'endpoint di Gemini accetta `max_tokens` e `response_format`: la sua documentazione non lo dice.
 - Se uscire dalla pagina chiude davvero la connessione con il modello.
 
 ## Stato
 
-La versione 0.1.0 è scritta e supera `plugin validate`. Le modifiche ad astrolabe (0.4.0) e chatllm (0.3.0) non sono ancora pubblicate. Per astrolabe c'è una [PR](https://github.com/elmassao/cartographer-astrolabe/pull/1). Per chatllm c'è una [issue](https://github.com/elmassao/cartographer-chatllm/issues/1) sulla forma del focus, e la PR segue la risposta.
+La versione 0.1.0 è scritta e supera `plugin validate`. Astrolabe 0.4.0, la dipendenza che mancava, è sul `main` del suo repository. Il plugin non è ancora installato sul Meridian vero.
 
 | Criterio | Stato |
 |---|---|

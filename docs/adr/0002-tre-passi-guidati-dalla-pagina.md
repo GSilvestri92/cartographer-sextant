@@ -4,6 +4,6 @@ La pagina chiama in sequenza «cerca», «rispondi» e «grafo», invece di un u
 
 ## Consequences
 
-- chatllm divide `ask` in due export, uno per cercare e uno per rispondere. `ask` resta, con lo stesso comportamento, per chi lo usa già.
+- La ricerca e la risposta sono due tool distinti, senza un tool unico che le unisca.
 - Tra un passo e l'altro il posto unico per gli script si libera, e gli altri plugin possono lavorare.
 - Tra «cerca» e «rispondi» passano dalla pagina gli id, non i testi: un messaggio pesa al massimo 64 KiB. Le pagine si rileggono.

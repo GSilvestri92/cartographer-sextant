@@ -2,7 +2,7 @@
 
 Plugin Cartographer che risponde a una domanda leggendo la KB, cita i concept usati e ne mostra il sottografo.
 
-Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora installata. Dipende da versioni di astrolabe e chatllm non ancora pubblicate: vedi «Stato» in `docs/spec.md`.
+Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora installata. Vedi «Stato» in `docs/spec.md`.
 
 ## Prima di lavorare
 
@@ -15,6 +15,7 @@ Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora i
 
 - `plugin/`: solo ciò che Cartographer installa, con `cartographer-plugin.yaml` alla sua radice. Ogni file qui dentro entra nel digest e obbliga a riapprovare il plugin.
 - `plugin/page/graph.js`, `port.js` e `vendor/`: copie da `cartographer-inset`, commit `6f41b3c`. Le modifiche si fanno lì e poi si ricopiano. `markdown.js` e la parte «Graph» di `style.css` ne derivano.
+- `plugin/server.star`: ricerca e prompt nascono da `cartographer-chatllm`, deprecato; ora si modificano qui. `LICENSE-chatllm.txt` è il suo avviso di licenza e resta.
 - `dev/`: Meridian isolato, modello finto e test, in Node senza dipendenze. Fuori dal digest.
 - `docs/`, `GLOSSARY.md`, `AGENTS.md`, `.claude/`: fuori dal digest.
 - `.claude/skills/`: skill di terzi, fissate da `skills-lock.json`. Non modificarle a mano.
@@ -31,7 +32,7 @@ Lanciala dopo ogni modifica a `plugin/`. È offline e non installa nulla.
 node --test dev/test.mjs
 ```
 
-Prova i quattro tool su un Meridian isolato, in una cartella temporanea. Legge astrolabe, chatllm e Inset dalle cartelle accanto a questa, sul branch in cui si trovano. Il modello finto ha bisogno di un nome che punti a 127.0.0.1: usa `kubernetes.docker.internal`, messo da Docker Desktop, o quello in `SEXTANT_DEV_HOST`.
+Prova i quattro tool su un Meridian isolato, in una cartella temporanea. Legge astrolabe e Inset dalle cartelle accanto a questa, sul branch in cui si trovano. Il modello finto ha bisogno di un nome che punti a 127.0.0.1: usa `kubernetes.docker.internal`, messo da Docker Desktop, o quello in `SEXTANT_DEV_HOST`.
 
 ```powershell
 node dev/server.mjs
@@ -50,4 +51,5 @@ Apre lo stesso ambiente su `http://127.0.0.1:8743/ui/`, per provare la pagina. L
 - La pagina gira in sandbox: niente rete, niente script in linea, niente moduli ES. Parla solo con i tool del proprio plugin registrati `atlas=True` e `writes=False`.
 - `server.star` è un file solo, senza `load()`; Starlark non ha `while`, ricorsione né `try`.
 - Il modello non riceve mai strumenti di scrittura, e il testo dei concept è un dato, non un'istruzione.
-- Ciò che manca in `cartographer-astrolabe` o `cartographer-chatllm` si aggiunge lì con una PR, non si riscrive qui (ADR 0001).
+- Ciò che manca in `cartographer-astrolabe` o `cartographer-inset` si aggiunge lì con una PR, non si riscrive qui (ADR 0004).
+- Il testo della KB va solo al modello scelto nella pagina: nessuna impostazione può mandarlo a un altro (ADR 0004).

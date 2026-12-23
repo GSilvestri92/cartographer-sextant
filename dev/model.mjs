@@ -30,8 +30,9 @@ export function startModel(port, script) {
       if (!wantsJSON) return { text: asked.text, wait: 3500 };
       return { text: JSON.stringify(system.includes("prepare searches") ? { queries: asked.queries } : { enough: true, queries: [] }), wait: 700 };
     }
-    if (wantsJSON && system.includes("prepare searches")) return { text: JSON.stringify({ queries: ["login"] }) };
-    if (wantsJSON) return { text: JSON.stringify({ enough: true, queries: [] }) };
+    // Two more first words, for the search: "nonjson" breaks the plan, "altrogiro" asks for a second round.
+    if (wantsJSON && system.includes("prepare searches")) return { text: last.startsWith("nonjson") ? "boh" : JSON.stringify({ queries: ["login"] }) };
+    if (wantsJSON) return { text: JSON.stringify(last.includes("Question: altrogiro") ? { enough: false, queries: ["login", "budget"] } : { enough: true, queries: [] }) };
     const question = last.split("Question: ").at(-1);
     return ANSWERS[question.split(/\W/)[0].toLowerCase()] || ANSWERS.normal;
   }

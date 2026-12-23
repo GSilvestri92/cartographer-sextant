@@ -6,10 +6,53 @@ description: Ask the KB; the answer cites its concepts and focuses the graph on 
 cartographer: ">=0.33.0"
 depends:
   astrolabe: ">=0.4.0 <1.0.0"
-  cartographer-chatllm: ">=0.3.0 <1.0.0"
   inset: ">=0.1.0 <1.0.0"
 components:
   server:
     sdk: {scripts: 1}
+    # Searches and reads the pages, as the caller. No net and no env: the models
+    # are reached through astrolabe, under its own permissions and pin.
+    permissions: {kb: read}
   atlas:
     sdk: {page: 1}
+settings:
+  max_rounds:
+    type: int
+    default: 2
+    description: Search rounds at most. With 2, the model judges the pages of the first round and may ask for more searches once.
+  search_limit:
+    type: int
+    default: 6
+    description: Results read from each search.
+  max_pages:
+    type: int
+    default: 6
+    description: Pages handed to the model at most.
+  max_context_chars:
+    type: int
+    default: 24000
+    description: Characters of page text handed to the model at most, shared among the pages (long pages are truncated).
+  history_turns:
+    type: int
+    default: 6
+    description: Earlier question-answer pairs sent with a new question.
+  num_ctx:
+    type: int
+    default: 16384
+    description: Context window asked of Ollama models; 0 leaves Ollama's default, which is too short for a few pages. Other backends ignore it.
+  search_timeout:
+    type: int
+    default: 90
+    description: Seconds one model call of the search may take; a search makes up to max_rounds calls, all within the pin's call_timeout.
+  search_max_tokens:
+    type: int
+    default: 2000
+    description: Tokens one model call of the search may write, reasoning included.
+  answer_timeout:
+    type: int
+    default: 270
+    description: Seconds the model may take to answer. Keep it below the pin's call_timeout, which also covers reading the pages.
+  answer_max_tokens:
+    type: int
+    default: 4000
+    description: Tokens the model may write in an answer, reasoning included.

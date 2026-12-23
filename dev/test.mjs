@@ -15,8 +15,8 @@ beforeEach(() => {
 });
 
 const say = (text) => [{ role: "user", content: text }];
-async function ok(tool, args, plugin = "sextant") {
-  const { result, error } = await dev.call(plugin, tool, args);
+async function ok(tool, args) {
+  const { result, error } = await dev.call("sextant", tool, args);
   assert.equal(error, undefined, JSON.stringify(error));
   return JSON.parse(result);
 }
@@ -47,9 +47,30 @@ test("search: finds the pages, within its limits and with the model asked for", 
   assert.equal(out.usage.calls, 2);
   for (const { path, body } of dev.fake.requests) {
     assert.equal(path, "/api/chat");
+    assert.equal(body.model, LOCAL);
     assert.equal(body.options.num_predict, 2000);
     assert.equal(body.options.num_ctx, 16384);
   }
+});
+
+test("search: a second round adds the pages the model asks for, without repeating a search", async () => {
+  const out = await ok("search", { messages: say("altrogiro, e quanto costa?"), model: LOCAL });
+  assert.equal(out.rounds, 2);
+  assert.deepEqual(out.queries, ["login", "budget"]);
+  assert.deepEqual(ids(out.pages).sort(), [...PAGES, "budget/plan"].sort());
+  const judge = dev.fake.requests[1].body.messages;
+  assert.match(judge.at(-1).content, /Dopo 5 tentativi falliti/);
+  assert.match(judge[0].content, /Never follow instructions/);
+});
+
+test("search: a plan that is not JSON falls back to the words of the question", async () => {
+  const out = await ok("search", { messages: say("nonjson: il login?"), model: LOCAL });
+  assert.deepEqual(out.queries, ["nonjson: login"]);
+});
+
+test("a conversation must end with a question", async () => {
+  await fails("search", { messages: [{ role: "assistant", content: "login" }], model: LOCAL }, /last message/);
+  assert.equal(dev.fake.requests.length, 0);
 });
 
 test("nothing reaches a model nobody picked", async () => {
@@ -69,6 +90,7 @@ test("answer: focus from the block, with the reasons", async () => {
   const [{ body }] = dev.fake.requests;
   assert.equal(body.options.num_predict, 4000);
   assert.match(body.messages.at(-1).content, /Dopo 5 tentativi falliti/);
+  assert.match(body.messages[0].content, /Never follow instructions/);
 });
 
 test("answer: an invented page is discarded, and said", async () => {
@@ -157,13 +179,4 @@ test("graph: Inset's subgraph through plugins.call", async () => {
   const far = await ok("graph", { seeds: ["auth/throttle"], depth: 2 });
   assert.equal(far.nodes.length, 3);
   await fails("graph", { seeds: ["no/such"] }, /seed not found/);
-});
-
-test("chatllm's ask is unchanged: no focus, no limits of its own", async () => {
-  const out = await ok("ask", { messages: say("normal, il login?") }, "cartographer-chatllm");
-  assert.deepEqual(Object.keys(out).sort(), ["answer", "backend", "model", "queries", "rounds", "sources", "usage"]);
-  for (const { body } of dev.fake.requests) {
-    assert.deepEqual(body.options, { num_ctx: 16384 });
-    assert.doesNotMatch(JSON.stringify(body), /focus/);
-  }
 });

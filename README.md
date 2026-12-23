@@ -19,7 +19,7 @@ A [Cartographer](https://github.com/BeppeTemp/cartographer) plugin that adds a c
 A *sextant* tells you where you are on the map. This one does the same for a question: it finds the pages that answer it and shows where they sit in your knowledge base.
 
 > [!IMPORTANT]
-> 🚧 **You can't install it yet.** Sextant needs astrolabe 0.4.0 ([pull request](https://github.com/elmassao/cartographer-astrolabe/pull/1)) and chatllm 0.3.0 ([proposal](https://github.com/elmassao/cartographer-chatllm/issues/1)), which are not released. So far it has been tested only with a fake model, not with real ones.
+> 🚧 **Preview.** So far Sextant has been tested only with a fake model, not with real ones.
 
 ## 🎬 What the demo shows
 
@@ -42,7 +42,7 @@ The bookshop is made up and the answers are scripted.
 | 🕹️ **Graph under your control** | Pin or remove pages and change the depth without calling the model again. |
 | 🔁 **Retry only what failed** | Search, answer and graph are separate steps, so an error doesn't lose the work already done. |
 | 🧮 **Visible usage** | Every answer shows its tokens and model calls. |
-| 🔒 **Read-only and sandboxed** | The plugin asks for no permission of its own, the model gets no tools, and the page has no network access. |
+| 🔒 **Read-only and sandboxed** | The plugin can only read the KB, the model gets no tools, and the page has no network access. |
 
 <div align="center">
 <picture>
@@ -53,21 +53,21 @@ The bookshop is made up and the answers are scripted.
 
 ## 🧩 How it works
 
-Sextant joins three plugins and adds the page:
+Every question takes three steps:
 
 | Step | What happens | Who does it |
 |---|---|---|
-| 🔍 **Search** | The model writes the searches, and a script picks the pages. | [chatllm](https://github.com/elmassao/cartographer-chatllm) |
-| ✍️ **Answer** | The model answers from those pages only and names its focus. | [chatllm](https://github.com/elmassao/cartographer-chatllm) |
+| 🔍 **Search** | The model writes the searches, and a script picks the pages. | Sextant |
+| ✍️ **Answer** | The model answers from those pages only and names its focus. | Sextant |
 | 🕸️ **Graph** | The pages around the focus are collected. No model involved. | [Inset](https://github.com/GSilvestri92/cartographer-inset) |
 
 The models are reached through [astrolabe](https://github.com/elmassao/cartographer-astrolabe): Ollama on your machine, Claude, or Gemini. Keys stay in the server's environment, and Sextant never sees them.
 
 ## 📦 Install
 
-Once the two releases above are out, you will need Cartographer 0.33.0 or later and access to the configuration of its server, Meridian.
+You need Cartographer 0.33.0 or later, access to the configuration of its server, Meridian, and clones of this repository, [astrolabe](https://github.com/elmassao/cartographer-astrolabe) 0.4.0 or later and [Inset](https://github.com/GSilvestri92/cartographer-inset).
 
-1. **Copy the four plugins** to your plugins folder. For each one, the command prints its digest.
+1. **Copy the three plugins** to your plugins folder. For each one, the command prints its digest.
 
    ```sh
    cartographer plugin vendor <plugin-folder> --to <plugins_dir>
@@ -84,10 +84,6 @@ Once the two releases above are out, you will need Cartographer 0.33.0 or later 
        digest: <digest>
        kbs: [<your-kb>]
        atlas_page: true
-       call_timeout: 5m
-     cartographer-chatllm:
-       digest: <digest>
-       kbs: [<your-kb>]
        call_timeout: 5m
      inset:
        digest: <digest>
@@ -110,7 +106,7 @@ Once the two releases above are out, you will need Cartographer 0.33.0 or later 
 
 3. **Restart Meridian** and open Sextant in the Atlas.
 
-Sextant has no settings. Models and keys, Claude and Gemini included, are configured in [astrolabe](https://github.com/elmassao/cartographer-astrolabe), and search limits in [chatllm](https://github.com/elmassao/cartographer-chatllm).
+Models and keys, Claude and Gemini included, are configured in [astrolabe](https://github.com/elmassao/cartographer-astrolabe). Sextant's own settings are limits on pages, tokens and time, listed in its [manifest](plugin/cartographer-plugin.yaml); the defaults are a good start.
 
 > [!NOTE]
 > ⏱️ **One question at a time.** While a model is answering, the other plugins on the same server wait. The answer appears all at once, because Cartographer can't stream it yet.
@@ -124,10 +120,10 @@ Sextant has no settings. Models and keys, Claude and Gemini included, are config
 | `node dev/server.mjs` | Opens the page on that server, to try errors and odd answers. |
 | `node dev/server.mjs --demo` | Same, with the bookshop of the demo. |
 
-The last three need Node, Cartographer, a host name that points to `127.0.0.1` (Docker Desktop's by default, or your own in `SEXTANT_DEV_HOST`), and the repositories of astrolabe, chatllm and Inset cloned next to this one, at the versions above.
+The last three need Node, Cartographer, a host name that points to `127.0.0.1` (Docker Desktop's by default, or your own in `SEXTANT_DEV_HOST`), and the repositories of astrolabe and Inset cloned next to this one, at the versions above.
 
 📚 The project documentation is in Italian: [specification](docs/spec.md), [decisions](docs/adr/), [glossary](GLOSSARY.md) and [rules for agents](AGENTS.md).
 
 ## 📄 License
 
-[MIT](LICENSE). The files in `plugin/page/vendor/` are by Mike Bostock, under the [ISC license](plugin/page/vendor/LICENSE.txt). The skills in `.claude/skills/` come from [mattpocock/skills](https://github.com/mattpocock/skills) and keep that repository's license.
+[MIT](LICENSE). The search loop and the prompts come from [cartographer-chatllm](https://github.com/elmassao/cartographer-chatllm) by elmassao, also [MIT](plugin/LICENSE-chatllm.txt). The files in `plugin/page/vendor/` are by Mike Bostock, under the [ISC license](plugin/page/vendor/LICENSE.txt). The skills in `.claude/skills/` come from [mattpocock/skills](https://github.com/mattpocock/skills) and keep that repository's license.
