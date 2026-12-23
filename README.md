@@ -20,7 +20,7 @@ A [Cartographer](https://github.com/BeppeTemp/cartographer) plugin that adds a c
 A *sextant* tells you where you are on the map. This one does the same for a question: it finds the pages that answer it and shows where they sit in your knowledge base.
 
 > [!IMPORTANT]
-> 🚧 **Preview.** So far Sextant has been tested only with a fake model, not with real ones.
+> 🚧 **Preview.** Sextant has been tried on a real KB with one local model, `gemma4:12b`. Claude and Gemini have been tested only with a fake server.
 
 ## 🎬 What the demo shows
 
@@ -36,7 +36,7 @@ The bookshop is made up and the answers are scripted.
 
 | | |
 |---|---|
-| 📌 **Answers with sources** | Citations open the page's card. Pages the model made up are discarded, and the answer says so. |
+| 📌 **Answers with sources** | Citations open the page's card. A cited page the model did not read never counts as a source, and the answer says so. |
 | 🎯 **Focus with reasons** | The model names the pages its answer rests on, and why. They become the center of the graph. |
 | 🤷 **Says when it doesn't know** | If the KB doesn't have the answer, Sextant tells you and lists the pages it read. |
 | 🏠 **Local or cloud, always visible** | A badge shows where the KB's text goes. Sextant never switches from a local model to a cloud one by itself. |
@@ -107,7 +107,7 @@ You need Cartographer 0.33.0 or later, access to the configuration of its server
 
 3. **Restart Meridian** and open Sextant in the Atlas.
 
-Models and keys, Claude and Gemini included, are configured in [astrolabe](https://github.com/elmassao/cartographer-astrolabe). Sextant's own settings are limits on pages, tokens and time, listed in its [manifest](plugin/cartographer-plugin.yaml); the defaults are a good start.
+Models and keys, Claude and Gemini included, are configured in [astrolabe](https://github.com/elmassao/cartographer-astrolabe). Sextant's own settings are limits on pages, tokens and time, listed in its [manifest](plugin/cartographer-plugin.yaml); the defaults are a good start. If the first question after a while times out because Ollama is still loading the model, raise `search_timeout`.
 
 > [!NOTE]
 > ⏱️ **One question at a time.** While a model is answering, the other plugins on the same server wait. The answer appears all at once, because Cartographer can't stream it yet.

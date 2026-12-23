@@ -1,6 +1,6 @@
 # Il modello indica il focus in un blocco dopo la risposta
 
-Il modello scrive la risposta in Markdown e poi un blocco con una riga per pagina, `[[id]]: motivo`, che lo script stacca dal testo. Un blocco vuoto significa che la KB non ha la risposta. Non serve una chiamata in più, funziona con ogni provider e, se il blocco manca o è troncato, la risposta si salva.
+Il modello scrive la risposta in Markdown e poi un blocco con una riga per pagina, `[[id]]: motivo`, che lo script stacca dal testo. Un blocco vuoto, o con la sola parola `none`, significa che la KB non ha la risposta. Il prompt chiede `none`, perché un modello piccolo a volte salta un blocco da lasciare vuoto. Non serve una chiamata in più, funziona con ogni provider e, se il blocco manca o è troncato, la risposta si salva.
 
 ## Considered Options
 

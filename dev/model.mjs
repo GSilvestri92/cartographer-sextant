@@ -14,6 +14,7 @@ export const ANSWERS = {
   troncata: { text: `Il limite è 5 ${A} e poi`, cut: true },
   troncatablocco: { text: `Il limite è 5.\n\n\`\`\`focus\n${A}: definisce il lim`, cut: true },
   vuota: { text: `La KB non lo dice; la pagina più vicina è ${A}.` + FOCUS() },
+  nessuna: { text: `La KB non lo dice; la pagina più vicina è ${A}.` + FOCUS("none") },
   senzafonti: { text: "Di solito il limite è 5." },
   lenta: { text: `Il limite è 5 ${A}.` + FOCUS(`${A}: definisce il limite`), wait: 12000 },
 };

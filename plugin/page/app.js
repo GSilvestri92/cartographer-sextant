@@ -292,8 +292,8 @@
       const notes = [];
       if (answer.truncated) notes.push("The answer is cut off: the model reached its length limit.");
       if (answer.focus_source === "empty") notes.push("The KB does not say.");
-      if (answer.focus_source === "none") notes.push("Answer without sources: the model named none of the pages it read.");
-      if (answer.discarded.length) notes.push(`${count(answer.discarded.length, "discarded citation", "discarded citations")}: ${answer.discarded.join(", ")}.`);
+      if (answer.focus_source === "none") notes.push("The model did not say which pages it used, or whether the KB has the answer.");
+      if (answer.discarded.length) notes.push(`Cited, but not among the pages the model read: ${answer.discarded.join(", ")}.`);
       for (const note of notes) fillNotice(make("div", box), note, null, "notice");
       if (answer.focus.length) drawPages("Based on", answer.focus, box);
       else drawPages(answer.pages.length ? "Pages read" : "No pages found", answer.pages, box);
