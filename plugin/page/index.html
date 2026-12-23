@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sextant</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <section id="talk" aria-label="Conversazione">
+    <header>
+      <label for="model">Modello</label>
+      <select id="model"></select>
+      <span id="destination" class="badge-destination" hidden></span>
+      <button id="reset">Nuova chat</button>
+    </header>
+    <div id="models-notice" class="notice" role="status" hidden></div>
+    <div id="log">
+      <p id="welcome">Fai una domanda: la risposta viene dalle pagine di questa KB, le cita e ne mostra il grafo.</p>
+    </div>
+    <div id="progress" hidden>
+      <div class="progress-facts">
+        <span id="progress-step"></span>
+        <span id="progress-time"></span>
+        <span id="progress-destination" class="badge-destination"></span>
+        <button id="stop">Smetti di aspettare</button>
+      </div>
+      <div id="progress-message" role="status"></div>
+    </div>
+    <div id="composer">
+      <textarea id="question" rows="2" maxlength="8000" aria-label="Domanda" placeholder="Fai una domanda (Invio per inviare, Maiusc+Invio per andare a capo)"></textarea>
+      <button id="send" class="primary">Chiedi</button>
+    </div>
+  </section>
+  <section id="map" aria-label="Grafo della risposta">
+    <header>
+      <div class="depth" role="group" aria-label="Profondità">
+        <span>Profondità</span>
+        <button data-depth="1">1</button>
+        <button data-depth="2">2</button>
+        <button data-depth="3">3</button>
+      </div>
+      <ul id="seeds" aria-label="Pagine al centro del grafo"></ul>
+    </header>
+    <div id="graph-notice" class="notice" role="status" hidden></div>
+    <div id="stage">
+      <svg id="graph" role="group" aria-label="Grafo dei concept"></svg>
+      <p id="empty">Il grafo compare qui, attorno alle pagine su cui si basa la risposta.</p>
+      <div id="legend" role="group" aria-label="Tipi" hidden></div>
+      <button id="fit" hidden>Adatta alla vista</button>
+      <aside id="card" aria-label="Pagina scelta" hidden>
+        <button id="card-close" aria-label="Chiudi">×</button>
+        <strong id="card-title"></strong>
+        <small id="card-meta"></small>
+        <p id="card-reason"></p>
+        <div id="card-actions"></div>
+      </aside>
+    </div>
+  </section>
+  <script src="vendor/d3-dispatch.js"></script>
+  <script src="vendor/d3-quadtree.js"></script>
+  <script src="vendor/d3-timer.js"></script>
+  <script src="vendor/d3-force.js"></script>
+  <script src="port.js"></script>
+  <script src="graph.js"></script>
+  <script src="markdown.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

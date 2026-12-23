@@ -1,0 +1,15 @@
+schema: 2
+name: sextant
+version: 0.1.0
+display_name: Sextant
+description: Ask the KB; the answer cites its concepts and focuses the graph on them.
+cartographer: ">=0.33.0"
+depends:
+  astrolabe: ">=0.4.0 <1.0.0"
+  cartographer-chatllm: ">=0.3.0 <1.0.0"
+  inset: ">=0.1.0 <1.0.0"
+components:
+  server:
+    sdk: {scripts: 1}
+  atlas:
+    sdk: {page: 1}

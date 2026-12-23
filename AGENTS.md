@@ -2,7 +2,7 @@
 
 Plugin Cartographer che risponde a una domanda leggendo la KB, cita i concept usati e ne mostra il sottografo.
 
-Stato: progettazione. Le domande di `docs/spec.md` sono chiuse, la cartella `plugin/` non esiste ancora.
+Stato: la versione 0.1.0 è scritta e provata con un modello finto, non ancora installata. Dipende da versioni di astrolabe e chatllm non ancora pubblicate: vedi «Stato» in `docs/spec.md`.
 
 ## Prima di lavorare
 
@@ -14,6 +14,8 @@ Stato: progettazione. Le domande di `docs/spec.md` sono chiuse, la cartella `plu
 ## Struttura
 
 - `plugin/`: solo ciò che Cartographer installa, con `cartographer-plugin.yaml` alla sua radice. Ogni file qui dentro entra nel digest e obbliga a riapprovare il plugin.
+- `plugin/page/graph.js`, `port.js` e `vendor/`: copie da `cartographer-inset`, commit `5ed63d6`. Le modifiche si fanno lì e poi si ricopiano; i testi nel grafo devono restare nella lingua della pagina. `markdown.js` e la parte «Graph» di `style.css` ne derivano.
+- `dev/`: Meridian isolato, modello finto e test, in Node senza dipendenze. Fuori dal digest.
 - `docs/`, `GLOSSARY.md`, `AGENTS.md`, `.claude/`: fuori dal digest.
 - `.claude/skills/`: skill di terzi, fissate da `skills-lock.json`. Non modificarle a mano.
 
@@ -24,6 +26,18 @@ cartographer plugin validate plugin
 ```
 
 Lanciala dopo ogni modifica a `plugin/`. È offline e non installa nulla.
+
+```powershell
+node --test dev/test.mjs
+```
+
+Prova i quattro tool su un Meridian isolato, in una cartella temporanea. Legge astrolabe, chatllm e Inset dalle cartelle accanto a questa, sul branch in cui si trovano. Il modello finto ha bisogno di un nome che punti a 127.0.0.1: usa `kubernetes.docker.internal`, messo da Docker Desktop, o quello in `SEXTANT_DEV_HOST`.
+
+```powershell
+node dev/server.mjs
+```
+
+Apre lo stesso ambiente su `http://127.0.0.1:8743/ui/`, per provare la pagina. La prima parola della domanda sceglie la risposta del modello finto (`dev/model.mjs`). Serve Chrome o un altro browser: il pannello browser dell'app Claude blocca i file della pagina.
 
 ## Regole
 

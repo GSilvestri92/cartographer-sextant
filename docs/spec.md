@@ -43,18 +43,17 @@ display_name: Sextant
 description: Ask the KB; the answer cites its concepts and focuses the graph on them.
 cartographer: ">=0.33.0"
 depends:                          # minimums: the first releases with the changes above
-  astrolabe: "<to set>"
-  cartographer-chatllm: "<to set>"
-  inset: ">=0.1.0"
+  astrolabe: ">=0.4.0 <1.0.0"
+  cartographer-chatllm: ">=0.3.0 <1.0.0"
+  inset: ">=0.1.0 <1.0.0"
 components:
   server:
     sdk: {scripts: 1}
-    permissions: {kb: read}
   atlas:
     sdk: {page: 1}
 ```
 
-Sextant non chiede rete né variabili d'ambiente e non ha impostazioni: modelli e chiavi si configurano in astrolabe, i limiti della ricerca in chatllm.
+Sextant non chiede alcun permesso, nemmeno `kb: read`: legge la KB solo attraverso chatllm e Inset, che usano i propri. Non ha impostazioni: modelli e chiavi si configurano in astrolabe, i limiti della ricerca in chatllm.
 
 ## Modelli
 
@@ -90,13 +89,13 @@ La v1 ha solo il modo che la proposta chiamava `context`: il modello non riceve 
 
 ### Tool chiamabili dalla pagina
 
-Tutti registrati `atlas=True` e `writes=False`. I nomi dei campi si fissano con il contratto di chatllm.
+Tutti registrati `atlas=True` e `writes=False`. I campi di `search` e `answer` sono quelli dei due export di chatllm, descritti nel suo `docs/how-it-works.md`: la forma va ancora concordata con il proprietario.
 
 | Tool | Riceve | Restituisce |
 |---|---|---|
 | `models` | Backend | Modelli di quel backend, con destinazione. Mai le chiavi |
-| `search` | Domanda, storia, modello | Id e titoli delle pagine scelte, consumi |
-| `answer` | Domanda, storia, modello, id delle pagine | Risposta, focus con i motivi, citazioni scartate, se è troncata, consumi |
+| `search` | Conversazione (storia e domanda), modello | Id e titoli delle pagine scelte, consumi |
+| `answer` | Conversazione, modello, id delle pagine | Risposta, focus con i motivi, citazioni scartate, se è troncata, consumi |
 | `graph` | Seed, profondità, hub espansi | Il risultato di `subgraph` |
 
 ### Limiti per domanda
@@ -125,7 +124,7 @@ Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o
 3. **Sola lettura.** Il modello non vede strumenti. Il testo dei concept è trattato come dato, non come istruzione.
 4. **Destinazione visibile.** La pagina indica sempre se il modello scelto è locale o cloud. Il testo della KB va in cloud solo se l'utente sceglie un modello cloud.
 5. **Consumi visibili.** Ogni risposta mostra i token e le chiamate al modello.
-6. **Controllo a mano.** Dopo la risposta si possono fissare o togliere nodi e cambiare profondità, senza richiamare il modello. Un nodo fissato diventa un seed. Il grafo parte a profondità 1.
+6. **Controllo a mano.** Dopo la risposta si possono fissare o togliere nodi e cambiare profondità, senza richiamare il modello. Un nodo fissato diventa un seed. Togliere un seed ricalcola il grafo; togliere un altro nodo lo nasconde soltanto, e si può rimettere. Il grafo parte a profondità 1.
 7. **Un grafo per risposta.** Cliccando una risposta precedente torna il suo grafo. I focus non si sommano.
 
 ### Attesa
@@ -142,7 +141,7 @@ Gli id si controllano prima di chiamare Inset, che rifiuta un seed inesistente o
 
 ### Errori
 
-- Una frase semplice con il passo fallito, il messaggio originale apribile e «Riprova» solo per quel passo. La domanda e i risultati già ottenuti restano.
+- Una frase semplice con il passo fallito, il messaggio originale apribile e «Riprova» solo per quel passo. Se nel frattempo l'utente ha scelto un altro modello, il pulsante lo nomina con la destinazione. La domanda e i risultati già ottenuti restano.
 - Nessun tentativo automatico, e mai un passaggio da locale a cloud da solo.
 - Ollama spento non blocca il cloud. In astrolabe l'elenco dei modelli fallisce tutto insieme, quindi la pagina lo chiede per ogni backend, con una chiamata separata.
 
@@ -175,7 +174,7 @@ Misure del 2026-12-23, su un Meridian 0.33.0 isolato e un finto modello lento:
 | 130 s | 280 | 5m | Riuscita |
 | 40 s | 120 | 20s | Interrotta a 20 s |
 
-Oltre i 130 secondi non è stato provato.
+Una risposta dopo 260 secondi, con `timeout` 270 e `call_timeout` 5m, è riuscita su 0.33.1.
 
 ## Modifiche al core
 
@@ -218,7 +217,17 @@ plugins:
       default_model: "gemma4:12b"
 ```
 
-I quattro plugin vanno fissati sulla stessa KB. Le impostazioni di Claude, Gemini e della destinazione si aggiungono con le PR di astrolabe. Senza `atlas_page`, la pagina di chat di chatllm non compare nell'Atlas.
+I quattro plugin vanno fissati sulla stessa KB. Per Claude e Gemini si aggiungono al pin di astrolabe:
+
+```yaml
+    allow_hosts: [api.anthropic.com, generativelanguage.googleapis.com]
+    settings:
+      local_models: "gemma4:12b"         # ogni altro modello risulta cloud
+      anthropic_models: "claude-sonnet-5-6,claude-haiku-5-5"
+      completions_models: "<modello Gemini>"
+```
+
+Le chiavi stanno nell'ambiente di Meridian: `ASTROLABE_ANTHROPIC_API_KEY` contiene la chiave, `ASTROLABE_COMPLETIONS_AUTHORIZATION` l'intero header, `Bearer <chiave>`. Senza `atlas_page`, la pagina di chat di chatllm non compare nell'Atlas.
 
 `cartographer plugin vendor plugin --to <plugins_dir>` copia il plugin e stampa il digest. Ogni aggiornamento cambia il digest e richiede il riavvio di Meridian. Il codice che disegna il grafo nasce in Inset e viene copiato qui, perché ogni pagina carica soltanto i propri file.
 
@@ -237,14 +246,24 @@ La domanda sui tavoli del wedding diventa un test valido quando esisterà un con
 
 ## Da verificare durante lo sviluppo
 
-Nessuna domanda di progetto è aperta. Restano da provare:
+Provato il 2026-12-23 su un Meridian 0.33.1 isolato, con un modello finto:
 
-- Se la catena pagina, Atlas e server regge una chiamata di 5 minuti.
+- `subgraph` chiamato da un altro plugin funziona.
+- Una risposta del modello da 260 secondi arriva fino alla porta che la pagina usa nell'Atlas. La chiamata è partita da uno script: resta da provare la stessa attesa nel browser.
+
+Restano da provare, con i modelli veri:
+
 - Quanto impiega `gemma4:12b` in ogni passo, primo caricamento compreso, e se scrive bene il blocco del focus.
 - Se il `num_ctx` predefinito di chatllm (16.384) basta per pagine, storia e risposta insieme.
-- `subgraph` chiamato da un altro plugin: Inset lo segnala come non ancora provato.
+- Se l'endpoint di Gemini accetta `max_tokens` e `response_format`: la sua documentazione non lo dice.
 - Se uscire dalla pagina chiude davvero la connessione con il modello.
 
 ## Stato
 
-Progettazione chiusa il 2026-12-23. Secondo la proposta, un prototipo minimo supera `plugin validate`, ottiene il sottografo da Inset e raggiunge un endpoint simulato. Il prototipo non è in questo repo.
+La versione 0.1.0 è scritta e supera `plugin validate`. Le modifiche ad astrolabe (0.4.0) e chatllm (0.3.0) sono pronte su branch locali: mancano la issue sulla forma del focus e le due PR.
+
+| Criterio | Stato |
+|---|---|
+| 1, 4, 6, 7, 8 | Soddisfatti con il modello finto |
+| 2, 3 | Da provare: servono la KB vera e un modello vero |
+| 5 | Il passaggio tra i tre backend funziona con il modello finto. Mancano i provider veri |

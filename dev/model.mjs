@@ -1,0 +1,63 @@
+// A fake model behind three APIs: Ollama, Claude's Messages and chat completions.
+// The question picks what it does, so that every row of "Focus" in docs/spec.md can be seen.
+import { createServer } from "node:http";
+
+const FOCUS = (...lines) => "\n\n```focus\n" + lines.join("\n") + (lines.length ? "\n" : "") + "```";
+const A = "[[auth/throttle]]";
+const B = "[[auth/access]]";
+
+// The first word of the question chooses the answer; any other question gets "normal".
+export const ANSWERS = {
+  normal: { text: `Dopo 5 tentativi il login si ferma ${A}, e vale per ogni **ospite** ${B}.` + FOCUS(`${A}: definisce il limite`, `${B}: dice chi accede`) },
+  inventata: { text: `Il limite è 5 ${A}, come spiega [[auth/inventata]].` + FOCUS(`${A}: definisce il limite`, "[[auth/altra]]: non esiste") },
+  senzablocco: { text: `Il limite è 5 ${A}.` },
+  troncata: { text: `Il limite è 5 ${A} e poi`, cut: true },
+  troncatablocco: { text: `Il limite è 5.\n\n\`\`\`focus\n${A}: definisce il lim`, cut: true },
+  vuota: { text: `La KB non lo dice; la pagina più vicina è ${A}.` + FOCUS() },
+  senzafonti: { text: "Di solito il limite è 5." },
+  lenta: { text: `Il limite è 5 ${A}.` + FOCUS(`${A}: definisce il limite`), wait: 12000 },
+};
+
+export function startModel(port) {
+  const requests = []; // {path, headers, body} of every call, for the tests
+  const state = { down: false }; // down: Ollama answers 503
+
+  function reply(system, messages, wantsJSON) {
+    const last = messages.at(-1).content;
+    if (wantsJSON && system.includes("prepare searches")) return { text: JSON.stringify({ queries: ["login"] }) };
+    if (wantsJSON) return { text: JSON.stringify({ enough: true, queries: [] }) };
+    const question = last.split("Question: ").at(-1);
+    return ANSWERS[question.split(/\W/)[0].toLowerCase()] || ANSWERS.normal;
+  }
+
+  const server = createServer(async (req, res) => {
+    let raw = "";
+    for await (const chunk of req) raw += chunk;
+    const body = raw ? JSON.parse(raw) : null;
+    const path = req.url;
+    requests.push({ path, headers: req.headers, body });
+    const send = (status, value) => {
+      res.writeHead(status, { "Content-Type": "application/json" });
+      res.end(JSON.stringify(value));
+    };
+    const system = (body?.messages || []).filter((m) => m.role === "system").map((m) => m.content).join("\n");
+
+    if (path.startsWith("/api/") && state.down) return send(503, { error: "spento" });
+    if (path === "/api/tags") return send(200, { models: [{ name: "gemma4:12b" }, { name: "nomic-embed-text" }] });
+    if (path === "/api/chat") {
+      const r = reply(system, body.messages, !!body.format);
+      await new Promise((done) => setTimeout(done, r.wait || 0));
+      return send(200, { model: body.model, message: { role: "assistant", content: r.text }, done_reason: r.cut ? "length" : "stop", prompt_eval_count: 1000, eval_count: 50 });
+    }
+    if (path === "/claude/v1/messages") {
+      const r = reply(body.system || "", body.messages, !!body.output_config?.format);
+      return send(200, { model: body.model, content: [{ type: "thinking", thinking: "" }, { type: "text", text: r.text }], stop_reason: r.cut ? "max_tokens" : "end_turn", usage: { input_tokens: 1000, output_tokens: 50 } });
+    }
+    if (path === "/gemini/chat/completions") {
+      const r = reply(system, body.messages, !!body.response_format);
+      return send(200, { model: body.model, choices: [{ message: { role: "assistant", content: r.text }, finish_reason: r.cut ? "length" : "stop" }], usage: { prompt_tokens: 1000, completion_tokens: 50 } });
+    }
+    send(404, { error: req.url });
+  });
+  return new Promise((ready) => server.listen(port, "127.0.0.1", () => ready({ server, requests, state })));
+}
