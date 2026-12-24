@@ -22,6 +22,7 @@ node --test dev/page.test.mjs dev/test.mjs
 
 ## Rules
 
+- Pull requests: the admin always bypasses the required approval (`gh pr merge <number> --squash --admin`), unless the user explicitly says otherwise: there are no other contributors. This covers the approval only: the checks must pass first. The branch is deleted after the merge.
 - Approving a plugin is up to the user: never use `--yes` or `--approve-plugins` without their explicit request for that plugin. Do not change Meridian's configuration or restart it without asking.
 - Every file in `plugin/` is part of the digest: changing one means the plugin must be approved again. LF line endings.
 - Declare the minimum permissions in the manifest. Keys and tokens go in environment variables only, never in files or `settings`.
