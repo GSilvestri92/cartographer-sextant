@@ -107,22 +107,16 @@ def _int(value, fallback):
         return value
     return fallback
 
-def _strip_fences(text):
-    t = text.strip()
-    if t.startswith("```"):
-        nl = t.find("\n")
-        t = t[nl + 1:] if nl >= 0 else t[3:]
-        if t.rstrip().endswith("```"):
-            t = t.rstrip()[:-3]
-    start = t.find("{")
-    end = t.rfind("}")
+def _json_object(text):
+    start = text.find("{")
+    end = text.rfind("}")
     if start >= 0 and end > start:
-        return t[start:end + 1]
-    return t
+        return text[start:end + 1]
+    return text
 
 def _json_answer(text):
     """The model's JSON answer as a dict, or None when it is not JSON."""
-    out = json.decode(_strip_fences(text or ""), None)
+    out = json.decode(_json_object(text or ""), None)
     if type(out) != "dict":
         return None
     return out
@@ -154,7 +148,12 @@ def _fallback_query(question):
         for w in words:
             if len(w) == n and w not in longest:
                 longest.append(w)
-    return " ".join(longest[:4]) or question[:80]
+    query = " ".join(longest[:4])
+    if len(query) > 120:
+        query = " ".join(longest[:3])
+    if len(query) > 120:
+        query = " ".join(longest[:2])
+    return query or question[:80]
 
 def _transcript(turns):
     lines = []
@@ -210,11 +209,7 @@ def _interleave(lists):
     # Best hit of each query first, then the second of each, ...
     out = []
     seen = {}
-    i = 0
-    longest = 0
-    for l in lists:
-        if len(l) > longest:
-            longest = len(l)
+    longest = max([len(l) for l in lists] or [0])
     for i in range(longest):
         for l in lists:
             if i < len(l) and l[i]["id"] not in seen:
@@ -222,18 +217,13 @@ def _interleave(lists):
                 out.append(l[i])
     return out
 
+def _page_budget(max_pages):
+    return max(_int(settings.max_context_chars, 24000) // max_pages, 1500)
+
 def _read(hit, budget):
     page = kb.call("concept_read", id = hit["id"])
-    title = hit["title"]
-    body = ""
-    if type(page) == "dict":
-        body = page.get("body") or page.get("content") or ""
-        fm = page.get("frontmatter")
-        if type(fm) == "dict" and fm.get("title"):
-            title = fm["title"]
-    elif type(page) == "string":
-        body = page
-    body = body.strip()
+    title = (page.get("frontmatter") or {}).get("title") or hit["title"]
+    body = (page.get("body") or "").strip()
     if len(body) > budget:
         body = body[:budget] + "\n[... page truncated ...]"
     return {"id": hit["id"], "title": title, "text": body}
@@ -242,9 +232,7 @@ def _retrieve(queries, pages, read, budget_left):
     """Runs the queries and reads new pages while the budget lasts. Returns the
     characters left."""
     max_pages = _int(settings.max_pages, 6)
-    per_page = _int(settings.max_context_chars, 24000) // max_pages
-    if per_page < 1500:
-        per_page = 1500
+    per_page = _page_budget(max_pages)
     lists = []
     for q in queries:
         lists.append(_search(q))
@@ -416,11 +404,15 @@ def answer(params):
     question, history = _question(params)
     max_pages = _int(settings.max_pages, 6)
     budget = _int(settings.max_context_chars, 24000)
-    per_page = max(budget // max_pages, 1500)
+    per_page = _page_budget(max_pages)
     pages = []
-    for id in params["pages"][:max_pages]:
-        if budget < 500:
+    read = {}
+    for id in params["pages"]:
+        if len(pages) >= max_pages or budget < 500:
             break
+        if id in read:
+            continue
+        read[id] = True
         page = _read({"id": id, "title": id}, min(per_page, budget))
         budget -= len(page["text"])
         pages.append(page)

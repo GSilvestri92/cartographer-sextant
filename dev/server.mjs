@@ -26,10 +26,10 @@ const PAGES = {
   "budget/plan": ["Spending plan", "Concept", "The budget is reviewed every month."],
 };
 
-export async function start({ port = 8743, modelPort = 8744, demo = false } = {}) {
+export async function start({ port = 8743, modelPort = 8744, demo = false, settings = {}, extraPages = {} } = {}) {
   const script = demo && JSON.parse(readFileSync(new URL("./demo.json", import.meta.url), "utf8"));
   const kb = demo ? "bookshop" : "test";
-  const pages = demo ? Object.fromEntries(script.pages.map((p) => [p.id, [p.title, p.type, p.body]])) : PAGES;
+  const pages = demo ? Object.fromEntries(script.pages.map((p) => [p.id, [p.title, p.type, p.body]])) : { ...PAGES, ...extraPages };
   const dir = mkdtempSync(join(tmpdir(), "sextant-dev-"));
   const run = (...args) => execFileSync("cartographer", args, { encoding: "utf8" });
   const config = join(dir, "server.yaml");
@@ -60,7 +60,7 @@ export async function start({ port = 8743, modelPort = 8744, demo = false } = {}
   const model = `http://${HOST}:${modelPort}`;
   writeFileSync(config, `${head}plugins_dir: ${JSON.stringify(store)}
 plugins:
-  sextant: {digest: ${pins.sextant}, kbs: [${kb}], atlas_page: true, call_timeout: 5m}
+  sextant: {digest: ${pins.sextant}, kbs: [${kb}], atlas_page: true, call_timeout: 5m, settings: ${JSON.stringify(settings)}}
   inset: {digest: ${pins.inset}, kbs: [${kb}], call_timeout: 60s}
   astrolabe:
     digest: ${pins.astrolabe}

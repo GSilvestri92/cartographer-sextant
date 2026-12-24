@@ -6,7 +6,7 @@
   const PROVIDERS = { ollama: "Ollama", responses: "OpenAI Responses", anthropic: "Claude", completions: "chat completions" };
   const STEPS = { search: "1 of 3 · Search", answer: "2 of 3 · Answer", graph: "3 of 3 · Graph" };
   const FAILED = { search: "The KB search failed.", answer: "The model did not answer.", graph: "The graph could not be drawn." };
-  const HISTORY = 6; // question-answer pairs sent with a new question
+  const MAX_MESSAGES = 40; // server schema limit: earlier pairs plus the question
   const MAX_BYTES = 60 * 1024; // the Atlas refuses a message over 64 KiB
 
   const models = new Map(); // name -> {name, backend, destination, default}
@@ -112,7 +112,7 @@
     const pairs = turns
       .slice(0, turns.indexOf(turn))
       .filter((t) => t.answer?.answer)
-      .slice(-HISTORY)
+      .slice(-Math.floor((MAX_MESSAGES - 1) / 2))
       .map((t) => [
         { role: "user", content: t.question },
         { role: "assistant", content: t.answer.answer.slice(0, 20000) },
@@ -194,6 +194,7 @@
   function retry(turn) {
     if (running) return;
     if (turn.error.step !== "graph") turn.model = current() || turn.model;
+    if (turn.error.step === "answer" && /concept not found/i.test(turn.error.message || "")) turn.found = null;
     advance(turn);
   }
 
@@ -317,7 +318,8 @@
       const foot = make("div", box, "turn-foot");
       const { calls, read, written } = turn.usage;
       // A retry can answer with another model than the one that searched.
-      const used = answer && found.model.name !== turn.model.name ? [found.model, turn.model] : [found.model];
+      const first = found?.model || turn.model;
+      const used = answer && first.name !== turn.model.name ? [first, turn.model] : [first];
       const names = used.map((m) => m.name);
       const number = (n) => n.toLocaleString("en");
       make("span", foot, "", `${names.join(", then ")} · ${number(read)} tokens read, ${number(written)} written · ${count(calls, "model call", "model calls")}`);

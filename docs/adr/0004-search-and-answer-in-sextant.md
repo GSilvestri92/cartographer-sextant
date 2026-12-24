@@ -4,7 +4,7 @@ Sextant has its own search loop: it writes the searches with the model, chooses 
 
 ## Considered Options
 
-- **Calling chatllm's exports.** This was the previous choice (ADR 0001), to avoid duplicating a loop maintained elsewhere. We dropped it because chatllm no longer receives features and the two exports we needed will not be added.
+- **Calling chatllm's exports.** This was the previous choice (ADR 0001, deleted: git keeps it), to avoid duplicating a loop maintained elsewhere. We dropped it because chatllm no longer receives features and the two exports we needed will not be added.
 - **A fork of chatllm.** A fourth plugin to pin and maintain, used only by Sextant.
 - **Sextant on its own, models included.** It would rewrite the providers' clients and would ask for network access and keys.
 

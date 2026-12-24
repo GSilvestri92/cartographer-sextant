@@ -2,7 +2,7 @@
 
 // Draws a subgraph answer in an <svg>. It knows nothing of Inset's page or
 // tools, so Sextant can copy this file as it is (with vendor/ and the
-// "Graph" part of style.css).
+// ":root" and "Graph" parts of style.css).
 //
 //   const view = createGraph(svg, { onOpen(node), onToggle(node) });
 //   view.show(answer);          // {nodes, edges, groups}, as subgraph returns
@@ -108,6 +108,7 @@ const createGraph = (svg, { onOpen, onToggle }) => {
   }
 
   function show({ nodes, edges, groups: count }) {
+    const focused = keyboardFocus();
     world.replaceChildren();
     elements = new Map();
     lines = [];
@@ -140,7 +141,31 @@ const createGraph = (svg, { onOpen, onToggle }) => {
     }
     for (const n of nodes) elements.set(n.id, drawNode(n, at.get(n.id)));
     paint();
-    if (!touched) fit();
+    if (!touched || !inView(at)) fit();
+    if (focused) {
+      const g = elements.get(focused.id);
+      (g?.querySelector(focused.part) || g?.querySelector(".open"))?.focus({ preventScroll: true });
+    }
+  }
+
+  // What the keyboard is on, to give it back after a redraw.
+  function keyboardFocus() {
+    const active = document.activeElement;
+    if (!active || !world.contains(active) || !active.matches(":focus-visible")) return null;
+    for (const [id, g] of elements) {
+      if (g.contains(active)) return { id, part: active.matches(".badge") ? ".badge" : ".open" };
+    }
+    return null;
+  }
+
+  // Whether the view, as the user left it, shows at least one node.
+  function inView(at) {
+    for (const p of at.values()) {
+      const x = view.x + p.x * view.k;
+      const y = view.y + p.y * view.k;
+      if (x >= 0 && x <= svg.clientWidth && y >= 0 && y <= svg.clientHeight) return true;
+    }
+    return false;
   }
 
   function drawNode(n, { x, y }) {
@@ -148,42 +173,41 @@ const createGraph = (svg, { onOpen, onToggle }) => {
     const g = el("g", {
       class: `node slot-${slot}${n.seed ? " seed" : ""}${n.hub ? " hub" : ""}`,
       transform: `translate(${x},${y})`,
+    }, world);
+    el("title", {}, g, `${n.title}\n${n.id}\n${n.type || "no type"} · distance ${n.distance} · degree ${n.degree}`);
+    // Beside the badge and not around it: a button cannot hold another one.
+    const open = el("g", {
+      class: "open",
       tabindex: 0,
       role: "button",
       "aria-label": `${n.title}, ${n.type || "no type"}${n.seed ? ", seed" : ""}${n.hub ? ", hub" : ""}`,
-    }, world);
-    el("title", {}, g, `${n.title}\n${n.id}\n${n.type || "no type"} · distance ${n.distance} · degree ${n.degree}`);
-    el("circle", { class: "hit", r: 20 }, g);
-    if (n.seed) el("circle", { class: "ring", r: 16 }, g);
-    el("path", { class: "mark", d: shape }, g);
-    const label = el("text", { class: "label", y: n.seed ? 31 : 26 }, g);
+    }, g);
+    el("circle", { class: "hit", r: 20 }, open);
+    if (n.seed) el("circle", { class: "ring", r: 16 }, open);
+    el("path", { class: "mark", d: shape }, open);
+    const label = el("text", { class: "label", y: n.seed ? 31 : 26 }, open);
     for (const [i, line] of wrap(n.title).entries()) el("tspan", { x: 0, dy: i * 14 }, label, line);
-    g.addEventListener("click", () => onOpen(n));
-    g.addEventListener("keydown", (event) => {
-      if (event.target === g && (event.key === "Enter" || event.key === " ")) {
-        event.preventDefault();
-        onOpen(n);
-      }
+    open.addEventListener("click", () => onOpen(n));
+    open.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      onOpen(n);
     });
     g.addEventListener("pointerenter", () => paint(n.id));
     g.addEventListener("pointerleave", () => paint());
-    g.addEventListener("focus", () => paint(n.id));
-    g.addEventListener("blur", () => paint());
+    open.addEventListener("focus", () => paint(n.id));
+    open.addEventListener("blur", () => paint());
     if (n.hub && !n.seed) {
       const verb = n.expanded ? "Collapse" : "Expand";
       const badge = el("g", { class: "badge", transform: "translate(13,-13)", tabindex: 0, role: "button", "aria-label": `${verb} ${n.title}` }, g);
       el("title", {}, badge, `${verb}: ${n.degree} linked pages`);
       el("circle", { r: 8.5 }, badge);
       el("path", { d: n.expanded ? "M-4,0H4" : "M-4,0H4M0,-4V4" }, badge);
-      const toggle = (event) => {
-        event.stopPropagation();
-        onToggle(n);
-      };
-      badge.addEventListener("click", toggle);
+      badge.addEventListener("click", () => onToggle(n));
       badge.addEventListener("keydown", (event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
-        toggle(event);
+        onToggle(n);
       });
     }
     return g;

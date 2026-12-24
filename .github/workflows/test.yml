@@ -51,4 +51,5 @@ jobs:
       - name: LF line endings
         run: '! git ls-files --eol plugin | grep crlf'
       - run: cartographer plugin validate plugin
+      - run: node --test dev/page.test.mjs
       - run: node --test dev/test.mjs
