@@ -20,26 +20,7 @@ The search loop and the prompts come from [chatllm](https://github.com/elmassao/
 
 ## Manifest
 
-```yaml
-schema: 2
-name: sextant
-version: 0.1.0
-display_name: Sextant
-description: Ask the KB; the answer cites its concepts and focuses the graph on them.
-cartographer: ">=0.33.0"
-depends:
-  astrolabe: ">=0.4.0 <1.0.0"
-  inset: ">=0.1.0 <1.0.0"
-components:
-  server:
-    sdk: {scripts: 1}
-    # Searches and reads the pages, as the caller. No net and no env: the models
-    # are reached through astrolabe, under its own permissions and pin.
-    permissions: {kb: read}
-  atlas:
-    sdk: {page: 1}
-# settings: see below
-```
+The manifest is [plugin/cartographer-plugin.yaml](../plugin/cartographer-plugin.yaml).
 
 Sextant asks only for `kb: read`, to search and read the pages as the user who asks the question. Models and keys are configured in astrolabe.
 
@@ -68,7 +49,7 @@ The timeouts must stay below the pin's `call_timeout`, which covers the whole st
 - **Claude** does not go through the OpenAI-compatible layer, which [Anthropic recommends only for testing and comparison](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk).
 - **OpenAI** already works with astrolabe's `responses` backend, but is not among the v1 criteria. llama.cpp and LM Studio will be able to use the chat completions backend, with no guarantees in v1.
 - **Gemini** requires a project with active billing: [the terms](https://ai.google.dev/gemini-api/terms) rule out using the texts to improve the products only in the paid services.
-- `ollama.internal` must be mapped to `127.0.0.1` in the hosts file. The maintainer's computer has had the line since 2026-12-23.
+- `ollama.internal` must be mapped to the machine that runs Ollama in the hosts file.
 
 **Destination.** The operator declares it, because the address is not enough: a local adapter can send the texts to an external service. A model not listed among the local ones is shown as cloud, so a configuration mistake warns too much and never too little. When it opens, the page chooses a local model. If there is none, the user chooses the model.
 
@@ -90,7 +71,7 @@ v1 has only the mode the proposal called `context`: the model receives no tools.
 
 ### Tools callable from the page
 
-All registered with `atlas=True` and `writes=False`.
+All registered with `atlas=True` and `writes=False`. Cartographer also serves them to the MCP clients of the KB, as `sextant_<tool>`, and 0.33.1 documents no way to keep a tool for the page only. An agent can therefore call `sextant_answer` with a cloud model without the badge the page shows: which models can be reached is limited in astrolabe's configuration.
 
 | Tool | Receives | Returns |
 |---|---|---|
@@ -193,31 +174,7 @@ To be proposed on [BeppeTemp/cartographer](https://github.com/BeppeTemp/cartogra
 
 The plugin is in `plugin/` and not at the root, because Cartographer also includes in the digest the files it does not recognise: with the plugin at the root, every change to the documentation would require approving it again. In exchange, it is installed from the cloned folder and not from a git URL, which wants the manifest at the root.
 
-```yaml
-plugins_dir: <absolute path>
-plugins:
-  sextant:
-    digest: <digest>
-    kbs: [<your-kb>]
-    atlas_page: true
-    call_timeout: 5m
-  inset:
-    digest: <digest>
-    kbs: [<your-kb>]
-    atlas_page: true
-    call_timeout: 60s
-  astrolabe:
-    digest: <digest>
-    kbs: [<your-kb>]
-    call_timeout: 5m
-    allow_private_hosts: [ollama.internal]
-    allow_insecure_http: true          # Ollama does not use https
-    settings:
-      models: "gemma4:12b"
-      default_model: "gemma4:12b"
-```
-
-The three plugins must be pinned on the same KB. For Claude and Gemini, add to astrolabe's pin:
+The steps and the configuration are in the [README](../README.md#-install). For Claude and Gemini, add to astrolabe's pin:
 
 ```yaml
     allow_hosts: [api.anthropic.com, generativelanguage.googleapis.com]
@@ -236,15 +193,13 @@ The keys are in Meridian's environment: `ASTROLABE_ANTHROPIC_API_KEY` contains t
 Criterion 2 uses the maintainer's own KB.
 
 1. `cartographer plugin validate plugin` passes.
-2. On the question "come funziona il throttling del login?" ("how does the login throttling work?"), the focus contains `wedding/decision-locmem-throttle` and `wedding/access-model`, and no page from the KB's `risparmione` map.
+2. On a question about one subject of the KB, the focus contains the pages that decide and explain it, and no page from an unrelated map.
 3. It says it does not know when the KB does not contain the answer.
 4. While Sextant waits for the model, the graph already drawn stays usable and the page warns that the other plugins are waiting.
 5. It answers with a local model, with Claude and with Gemini, and you can switch between them without restarting.
 6. If Inset fails the answer stays, and "Retry" repeats only the graph.
 7. With Ollama off a cloud model can be chosen, and it never happens by itself.
 8. Every row of the table in [Focus](#focus) behaves as described, with a fake model.
-
-The question about the wedding tables becomes a valid test once a dedicated concept exists.
 
 ## To verify during development
 

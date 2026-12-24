@@ -6,8 +6,20 @@ import { start } from "./server.mjs";
 
 const LOCAL = "gemma4:12b";
 const PAGES = ["auth/throttle", "auth/access"];
+const SHORT = Array.from({ length: 5 }, (_, i) => `limits/short${i}`);
+const LONG = Array.from({ length: 4 }, (_, i) => `limits/long${i}`);
+const SETTINGS = { history_turns: 2, max_pages: 4, max_context_chars: 4000 };
+const EXTRA_PAGES = Object.fromEntries([
+  ...SHORT.map((id, i) => [id, [`Short page ${i}`, "Concept", "A shortfixture entry."]]),
+  ...LONG.map((id, i) => [id, [`Long page ${i}`, "Concept", `A longfixture entry. ${"x".repeat(5000)} END_OF_PAGE`]]),
+]);
 let dev;
-before(async () => (dev = await start({ port: 8753, modelPort: 8754 })));
+before(async () => (dev = await start({
+  port: 8753,
+  modelPort: 8754,
+  settings: SETTINGS,
+  extraPages: EXTRA_PAGES,
+})));
 after(() => dev?.stop());
 beforeEach(() => {
   dev.fake.requests.length = 0;
@@ -68,6 +80,67 @@ test("search: a plan that is not JSON falls back to the words of the question", 
   assert.deepEqual(out.queries, ["nonjson: login"]);
 });
 
+test("search: a fallback of long words still runs a query within 120 characters", async () => {
+  const words = ["a", "b", "c", "d"].map((letter) => letter.repeat(40));
+  const out = await ok("search", { messages: say(`nonjson ${words.join(" ")}`), model: LOCAL });
+  assert.equal(out.queries.length, 1);
+  assert.ok(out.queries[0].length > 0 && out.queries[0].length <= 120);
+  assert.ok(out.queries[0].includes(words[0]));
+  assert.ok(dev.fake.requests[1].body.messages.at(-1).content.includes(`Queries already run: ${out.queries[0]}`));
+});
+
+test("search: the planner gets only the last history_turns pairs, in order", async () => {
+  const messages = [
+    { role: "user", content: "Old question" },
+    { role: "assistant", content: "Old answer" },
+    { role: "user", content: "First question" },
+    { role: "assistant", content: "First answer" },
+    { role: "user", content: "Second question" },
+    { role: "assistant", content: "Second answer" },
+    ...say("What about guests?"),
+  ];
+  await ok("search", { messages, model: LOCAL });
+  const prompt = dev.fake.requests[0].body.messages.at(-1).content;
+  assert.equal(prompt, [
+    "Earlier turns:",
+    "User: First question",
+    "Assistant: First answer",
+    "User: Second question",
+    "Assistant: Second answer",
+    "",
+    "Question: What about guests?",
+  ].join("\n"));
+});
+
+test("search: max_pages stops retrieval even with room for more short pages", async () => {
+  const out = await ok("search", { messages: say("manypages"), model: LOCAL });
+  assert.deepEqual(out.queries, ["shortfixture"]);
+  assert.equal(out.pages.length, SETTINGS.max_pages);
+  assert.equal(new Set(ids(out.pages)).size, SETTINGS.max_pages);
+  assert.ok(ids(out.pages).every((id) => SHORT.includes(id)));
+  assert.equal(out.usage.calls, 1);
+});
+
+test("search: the character budget stops retrieval before max_pages", async () => {
+  const out = await ok("search", { messages: say("longpages"), model: LOCAL });
+  assert.deepEqual(out.queries, ["longfixture"]);
+  // Two 1500-character excerpts leave room for a third, shorter excerpt.
+  assert.equal(out.pages.length, 3);
+  assert.equal(new Set(ids(out.pages)).size, 3);
+  assert.ok(ids(out.pages).every((id) => LONG.includes(id)));
+  assert.equal(out.usage.calls, 1);
+});
+
+test("search: a judge reply that is not JSON keeps the first round's pages", async () => {
+  const out = await ok("search", { messages: say("badjudge"), model: LOCAL });
+  assert.equal(out.rounds, 1);
+  assert.deepEqual(out.queries, ["login"]);
+  assert.deepEqual(ids(out.pages).sort(), [...PAGES].sort());
+  assert.equal(out.usage.calls, 2);
+  assert.equal(dev.fake.requests.length, 2);
+  assert.match(dev.fake.requests[1].body.messages.at(-1).content, /Pages found:/);
+});
+
 test("a conversation must end with a question", async () => {
   await fails("search", { messages: [{ role: "assistant", content: "login" }], model: LOCAL }, /last message/);
   assert.equal(dev.fake.requests.length, 0);
@@ -76,6 +149,70 @@ test("a conversation must end with a question", async () => {
 test("nothing reaches a model nobody picked", async () => {
   await fails("search", { messages: say("login?") }, /model/);
   await fails("answer", { messages: say("login?"), pages: PAGES }, /model/);
+  assert.equal(dev.fake.requests.length, 0);
+});
+
+test("answer: only the last history_turns pairs precede the final question", async () => {
+  const history = [
+    { role: "user", content: "Old question" },
+    { role: "assistant", content: "Old answer" },
+    { role: "user", content: "First question" },
+    { role: "assistant", content: "First answer" },
+    { role: "user", content: "Second question" },
+    { role: "assistant", content: "Second answer" },
+  ];
+  await ok("answer", { messages: [...history, ...say("normal")], model: LOCAL, pages: PAGES });
+  const messages = dev.fake.requests[0].body.messages.filter((m) => m.role !== "system");
+  assert.deepEqual(messages.slice(0, -1).map(({ role, content }) => ({ role, content })), history.slice(2));
+  assert.equal(messages.at(-1).role, "user");
+  assert.match(messages.at(-1).content, /Question: normal/);
+});
+
+test("answer: a long page is cut at the per-page budget and marked", async () => {
+  const out = await ok("answer", { messages: say("normal"), model: LOCAL, pages: [LONG[0]] });
+  assert.deepEqual(ids(out.pages), [LONG[0]]);
+  const prompt = dev.fake.requests[0].body.messages.at(-1).content;
+  const heading = `### [[${LONG[0]}]] Long page 0\n\n`;
+  const marker = "\n[... page truncated ...]";
+  const start = prompt.indexOf(heading);
+  assert.ok(start >= 0);
+  const excerpt = prompt.slice(start + heading.length);
+  assert.match(excerpt, /A longfixture entry\./);
+  assert.equal(excerpt.indexOf(marker), 1500);
+  assert.ok(excerpt.slice(1500).startsWith(`${marker}\n\n---\n\nQuestion: normal`));
+  assert.doesNotMatch(prompt, /END_OF_PAGE/);
+});
+
+test("answer: max_pages limits the supplied ids before reading them", async () => {
+  const pages = [...SHORT.slice(0, SETTINGS.max_pages), "no/such"];
+  const out = await ok("answer", { messages: say("normal"), model: LOCAL, pages });
+  assert.deepEqual(ids(out.pages), SHORT.slice(0, SETTINGS.max_pages));
+  const prompt = dev.fake.requests[0].body.messages.at(-1).content;
+  assert.equal(prompt.match(/^### \[\[/gm)?.length, SETTINGS.max_pages);
+  assert.doesNotMatch(prompt, /no\/such/);
+});
+
+test("answer: duplicate ids use one slot each, preserving first occurrence order", async () => {
+  const pages = [SHORT[2], SHORT[0], SHORT[2], SHORT[1], SHORT[0], SHORT[3], SHORT[4]];
+  const expected = [SHORT[2], SHORT[0], SHORT[1], SHORT[3]];
+  const out = await ok("answer", { messages: say("normal"), model: LOCAL, pages });
+  assert.deepEqual(ids(out.pages), expected);
+  const prompt = dev.fake.requests[0].body.messages.at(-1).content;
+  const headings = [...prompt.matchAll(/^### \[\[([^\]]+)\]\]/gm)].map((m) => m[1]);
+  assert.deepEqual(headings, expected);
+});
+
+test("answer: empty pages give the model an explicit empty context", async () => {
+  const out = await ok("answer", { messages: say("none"), model: LOCAL, pages: [] });
+  assert.deepEqual(out.pages, []);
+  assert.deepEqual(out.focus, []);
+  assert.equal(out.focus_source, "empty");
+  assert.equal(dev.fake.requests.length, 1);
+  assert.match(dev.fake.requests[0].body.messages.at(-1).content, /\(no page of the KB matched the searches\)/);
+});
+
+test("answer: an unknown page remains a concept not found error", async () => {
+  await fails("answer", { messages: say("normal"), model: LOCAL, pages: ["no/such"] }, /concept not found/);
   assert.equal(dev.fake.requests.length, 0);
 });
 
@@ -174,6 +311,13 @@ test("a failing local model is an error, never another model", async () => {
   dev.fake.state.down = true;
   await fails("search", { messages: say("login?"), model: LOCAL }, /503/);
   assert.ok(dev.fake.requests.every((r) => r.path.startsWith("/api/")));
+});
+
+test("graph: Inset rejects depths outside 1 to 3", async () => {
+  for (const depth of [0, 4]) {
+    await fails("graph", { seeds: ["auth/throttle"], depth }, /depth must be an integer from 1 to 3/);
+  }
+  assert.equal(dev.fake.requests.length, 0);
 });
 
 test("graph: Inset's subgraph through plugins.call", async () => {

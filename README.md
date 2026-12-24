@@ -117,13 +117,14 @@ Models and keys, Claude and Gemini included, are configured in [astrolabe](https
 | Command | What it does |
 |---|---|
 | `cartographer plugin validate plugin` | Checks the plugin, offline. |
+| `node --test dev/page.test.mjs` | Tests the page's scripts, with Node only. |
 | `node --test dev/test.mjs` | Tests the four tools on a temporary server with a fake model. |
 | `node dev/server.mjs` | Opens the page on that server, to try errors and odd answers. |
 | `node dev/server.mjs --demo` | Same, with the bookshop of the demo. |
 
-The last three need Node, Cartographer, a host name that points to `127.0.0.1` (Docker Desktop's by default, or your own in `SEXTANT_DEV_HOST`), and the repositories of astrolabe and Inset cloned next to this one, at the versions above.
+The last three also need Cartographer, a host name that points to `127.0.0.1` (Docker Desktop's by default, or your own in `SEXTANT_DEV_HOST`), and the repositories of astrolabe and Inset cloned next to this one, at the versions above.
 
-📚 Contributions are welcome, in English. Start from the project documentation: [specification](docs/spec.md), [decisions](docs/adr/), [glossary](GLOSSARY.md) and [rules for agents](AGENTS.md).
+📚 Contributions are welcome, in English. Start from the project documentation: [specification](docs/spec.md), [decisions](docs/adr/), [glossary](GLOSSARY.md), [development](docs/development.md) and [rules for agents](AGENTS.md).
 
 ## 📄 License
 

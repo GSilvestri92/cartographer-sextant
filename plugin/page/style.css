@@ -183,13 +183,13 @@ header label, .depth span { color: var(--muted); }
 .group-name { fill: var(--muted); font-size: 13px; }
 .edge { stroke: var(--edge); stroke-width: 1.5; }
 .node { cursor: pointer; }
-.node:focus { outline: none; }
+.open:focus { outline: none; }
 .node .hit { fill: transparent; }
 .node .ring { fill: var(--surface); stroke: var(--mark); stroke-width: 2.5; }
 .node .label { fill: var(--text); font-size: 12px; text-anchor: middle; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
 .node.seed .label { font-weight: 600; }
 .node.selected .label { fill: var(--accent); font-weight: 600; }
-.node.selected .hit, .node:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
+.node.selected .hit, .open:focus-visible .hit { stroke: var(--accent); stroke-width: 2; }
 .badge circle { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
 .badge path { stroke: var(--text); stroke-width: 2; }
 .badge:hover circle, .badge:focus-visible circle { stroke: var(--accent); stroke-width: 2.5; }
