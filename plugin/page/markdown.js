@@ -5,8 +5,6 @@
 // titleOf(id) names a page the model was given, and onLink(id) opens it. An id
 // it was not given has no title and stays plain text.
 const renderMarkdown = (text, titleOf, onLink) => {
-  const INLINE = /`([^`]+)`|\*\*(.+?)\*\*|\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]|\[([^\]]+)\]\(((?:[^()\s]|\([^()\s]*\))+)\)/;
-
   const make = (name, parent, content = null) => {
     const node = document.createElement(name);
     if (content !== null) inline(content, node);
@@ -14,30 +12,64 @@ const renderMarkdown = (text, titleOf, onLink) => {
     return node;
   };
 
-  function inline(source, parent) {
-    let rest = source;
-    for (let m = INLINE.exec(rest); m; m = INLINE.exec(rest)) {
-      parent.append(rest.slice(0, m.index));
-      if (m[1] !== undefined) make("code", parent).textContent = m[1];
-      else if (m[2] !== undefined) make("strong", parent, m[2]);
-      else if (m[3] !== undefined) {
-        const id = m[3].trim();
-        const title = titleOf(id);
-        const link = make(title ? "button" : "span", parent);
-        link.className = title ? "link" : "discarded";
-        link.textContent = m[4] || title || id;
-        link.title = title ? id : "Not a source: the model did not read this page";
-        if (title) link.addEventListener("click", () => onLink(id));
-      } else {
-        // The sandbox opens no page: show where the link goes.
-        const span = make("span", parent);
-        span.className = "outside";
-        span.textContent = m[5];
-        span.title = m[6];
-      }
-      rest = rest.slice(m.index + m[0].length);
+  function link(parent, { label, id, href }) {
+    if (id === undefined) {
+      // The sandbox opens no page: show where the link goes.
+      const span = make("span", parent);
+      span.className = "outside";
+      span.textContent = label;
+      span.title = href;
+      return;
     }
-    parent.append(rest);
+    const title = titleOf(id);
+    const node = make(title ? "button" : "span", parent);
+    node.className = title ? "link" : "discarded";
+    node.textContent = label || title || id;
+    node.title = title ? id : "Not a source: the model did not read this page";
+    if (title) node.addEventListener("click", () => onLink(id));
+  }
+
+  function inline(source, parent) {
+    // Bold ends at the first ** after one character, so its body cannot nest bold.
+    const token = /`([^`]+)`|\*\*(.+?)\*\*|\[/g;
+    const wiki = /\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|([^\]]+))?\]\]/y;
+    // An address may hold (one level) of parentheses.
+    const address = /\(((?:[^()\s]|\([^()\s]*\))+)\)/y;
+    let close = -1, href = null, canWiki = false;
+
+    function linkAt(i) {
+      // All openers before the next ] share the same closing delimiters.
+      if (i > close) {
+        close = source.indexOf("]", i + 1);
+        if (close < 0) close = source.length;
+        canWiki = source[close + 1] === "]";
+        address.lastIndex = close + 1;
+        href = address.exec(source);
+      }
+      if (canWiki && source[i + 1] === "[" && !"]|#".includes(source[i + 2])) {
+        // With a nonempty id only an empty label can fail, for all later openers too.
+        canWiki = false;
+        wiki.lastIndex = i;
+        const m = wiki.exec(source);
+        if (m) return { id: m[1].trim(), label: m[2], next: wiki.lastIndex };
+      }
+      if (close <= i + 1 || !href) return null;
+      return { label: source.slice(i + 1, close), href: href[1], next: close + 1 + href[0].length };
+    }
+
+    let start = 0;
+    for (let m = token.exec(source); m; m = token.exec(source)) {
+      const match = m[0] === "[" ? linkAt(m.index) : null;
+      if (m[0] === "[" && !match) continue;
+      parent.append(source.slice(start, m.index));
+      if (match) {
+        link(parent, match);
+        token.lastIndex = match.next;
+      } else if (m[1] !== undefined) make("code", parent).textContent = m[1];
+      else make("strong", parent, m[2]);
+      start = token.lastIndex;
+    }
+    parent.append(source.slice(start));
   }
 
   const out = document.createDocumentFragment();

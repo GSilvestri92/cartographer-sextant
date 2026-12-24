@@ -214,6 +214,21 @@ test("markdown: raw HTML and javascript: links stay inert text", () => {
   assert.deepEqual(opened, []);
 });
 
+test("markdown: an address may hold parentheses", () => {
+  const [span] = renderMarkdown("[x](http://e/a_(b)) end", () => null, () => {}).all("span");
+  assert.equal(span.title, "http://e/a_(b)");
+  assert.equal(html("[x](http://e/a_(b)) end"), "<p><span>x</span> end</p>");
+});
+
+test("markdown: unclosed delimiters take linear time", () => {
+  for (const unit of ["[", "[[", "[[a", "[[a|", "[a](", "[a](b(", "**", "`a"]) {
+    const start = performance.now();
+    html(unit.repeat(65536 / unit.length));
+    const ms = performance.now() - start;
+    assert.ok(ms < 1000, `${unit}: ${Math.round(ms)} ms`);
+  }
+});
+
 // --- Page (app.js) -----------------------------------------------------------
 
 const settle = () => new Promise((resolve) => setImmediate(resolve));
