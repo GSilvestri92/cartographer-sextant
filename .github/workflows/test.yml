@@ -34,7 +34,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: GSilvestri92/cartographer-inset
-          ref: d972d802b159f70472a2ae8dfe2ce372472fc9d5 # 0.1.2
+          ref: edfd9421853f6b6d49e46445f5c0294a6fc4ff3d # 0.1.3
           path: cartographer-inset
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0

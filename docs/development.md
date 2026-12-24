@@ -13,7 +13,7 @@
 
 ## Files copied from Inset
 
-`plugin/page/graph.js`, `port.js` and `vendor/` are copies from [`cartographer-inset`](https://github.com/GSilvestri92/cartographer-inset), version 0.1.2 (commit `d972d80`). Change them there, then copy them again and update this line. `markdown.js` and the "Graph" part of `style.css` derive from it: compare them at each copy.
+`plugin/page/graph.js`, `port.js` and `vendor/` are copies from [`cartographer-inset`](https://github.com/GSilvestri92/cartographer-inset), version 0.1.3 (commit `edfd942`). Change them there, then copy them again and update this line. `markdown.js` and the "Graph" part of `style.css` derive from it: compare them at each copy.
 
 ## Tests
 
